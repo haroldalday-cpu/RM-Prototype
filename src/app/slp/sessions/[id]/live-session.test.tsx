@@ -9,6 +9,7 @@ import { LiveSession, type LiveSessionProps } from "./live-session";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 // The real Server Action is a network call; the tests pass draftReport instead.
 vi.mock("./report-actions", () => ({ generateReport: vi.fn() }));
+vi.mock("../../children/[id]/progress/actions", () => ({ refreshPredictionForSession: vi.fn() }));
 vi.mock("qrcode", () => ({ default: { toString: vi.fn().mockResolvedValue("<svg></svg>") } }));
 
 const item = (id: string, stage: number, text: string): SessionItem => ({
@@ -223,8 +224,9 @@ describe("LiveSession (F6)", () => {
     expect(ch.sent.find((m) => m.type === "play")).toMatchObject({ itemId: "s2a" });
   });
 
-  it("ending saves unsaved remarks, ends the session, then drafts the report", async () => {
-    const draftReport = vi.fn(async (_id: string) => undefined);
+  it("ending saves unsaved remarks, ends the session, drafts the report and updates the prediction", async () => {
+    const draftReport = vi.fn(async () => undefined);
+    const updatePrediction = vi.fn(async () => undefined);
     const { api } = setup({
       session: {
         id: "sess",
@@ -236,11 +238,13 @@ describe("LiveSession (F6)", () => {
         plannedItemIds: ["s1a"],
       },
       draftReport,
+      updatePrediction,
     });
     fireEvent.change(screen.getByLabelText("Remarks"), { target: { value: "Good focus." } });
     fireEvent.click(screen.getByRole("button", { name: "End session" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, end session" }));
-    await waitFor(() => expect(draftReport).toHaveBeenCalledWith("sess"));
+    await waitFor(() => expect(updatePrediction).toHaveBeenCalledWith("sess"));
+    expect(draftReport).toHaveBeenCalledWith("sess");
     expect(api.calls.saveRemarks).toEqual([["Good focus."]]);
     expect(api.calls.end).toHaveLength(1);
   });

@@ -6,11 +6,12 @@ Read [PRD.md](PRD.md) before changing anything; its section 2 principles are non
 ## Stack
 
 Next.js 16 (App Router, TypeScript, Tailwind CSS 4), Supabase (Postgres, Auth, Realtime, Storage),
-Vitest, Playwright.
+Vitest, Playwright. Progress analytics ML method: Python (FastAPI, scikit-learn) in
+`services/analytics`, tested with pytest.
 
 ## Setup
 
-Requires Node 22+ and, for the local database, Docker.
+Requires Node 22+, Python 3.12+ for the analytics service, and, for the local database, Docker.
 
 ```sh
 npm install
@@ -18,7 +19,16 @@ npx playwright install chromium
 cp .env.example .env.local
 npm run db:start      # prints the local Supabase URL and anon key: put them in .env.local
 npm run dev           # http://localhost:3000
+
+# Analytics service (optional: without it the app uses the trend method)
+cd services/analytics && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements-dev.txt && cd ../..
+npm run analytics:dev # http://127.0.0.1:8000, the ANALYTICS_SERVICE_URL default
 ```
+
+`npm run db:reset` also loads `supabase/seed-demo.sql`: a local-only demo account
+(`demo-slp@example.test` / `demo-password-123`) with synthetic progress data. Child C-9001 shows a
+plateau, C-9002 a trend from exactly 3 sessions, and C-9003 to C-9008 give the ML method enough
+training rows.
 
 ## Scripts
 
@@ -29,6 +39,8 @@ npm run dev           # http://localhost:3000
 | `npm test`                                  | Vitest unit tests, including PRD guardrails (no microphone, no "game" wording)                    |
 | `npm run test:e2e`                          | Playwright: builds, serves on port 3100, runs desktop and tablet projects                         |
 | `E2E_SUPABASE=1 npm run test:e2e`           | Also runs the full sign-up and child-profile flow; needs a running Supabase stack in `.env.local` |
+| `npm run test:analytics`                    | pytest for the analytics service (needs `services/analytics/.venv`)                               |
+| `npm run analytics:dev`                     | Runs the analytics service on port 8000                                                           |
 | `npm run ci`                                | Everything CI runs (same as `.github/workflows/ci.yml`)                                           |
 | `npm run db:start` / `db:stop` / `db:reset` | Local Supabase stack                                                                              |
 
@@ -37,8 +49,9 @@ npm run dev           # http://localhost:3000
 - `src/app/` routes (`/slp/...` therapist interface, `/child/[pairCode]` child view, from milestone 3 and 5)
 - `src/lib/supabase/` browser, server and proxy clients
 - `src/proxy.ts` refreshes the SLP auth session (Next 16 name for middleware)
-- `src/config/` configurable clinical settings (rating scale)
-- `supabase/migrations/` schema and Row Level Security; `supabase/seed.sql` placeholder sounds and items
+- `src/config/` configurable clinical settings (rating scale, stages, analytics thresholds)
+- `src/lib/analytics/` trend method, plateau flag and ML features (F8); `services/analytics/` the ML service
+- `supabase/migrations/` schema and Row Level Security; `supabase/seed.sql` placeholder sounds and items; `supabase/seed-demo.sql` local demo data
 - `tests/unit/`, `tests/db/`, `e2e/` tests
 
 ## Database tests without Docker

@@ -10,11 +10,39 @@ create role service_role nologin noinherit bypassrls;
 create schema auth;
 
 create table auth.users (
-  id                 uuid primary key default gen_random_uuid(),
-  email              text,
-  raw_user_meta_data jsonb not null default '{}'::jsonb,
-  created_at         timestamptz not null default now()
+  instance_id            uuid,
+  id                     uuid primary key default gen_random_uuid(),
+  aud                    text,
+  role                   text,
+  email                  text,
+  encrypted_password     text,
+  email_confirmed_at     timestamptz,
+  raw_app_meta_data      jsonb,
+  raw_user_meta_data     jsonb not null default '{}'::jsonb,
+  created_at             timestamptz not null default now(),
+  updated_at             timestamptz,
+  confirmation_token     text,
+  email_change           text,
+  email_change_token_new text,
+  recovery_token         text
 );
+
+create table auth.identities (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null references auth.users (id) on delete cascade,
+  provider_id     text not null,
+  identity_data   jsonb not null,
+  provider        text not null,
+  last_sign_in_at timestamptz,
+  created_at      timestamptz,
+  updated_at      timestamptz
+);
+
+-- pgcrypto stand-ins (Supabase installs pgcrypto in the extensions schema).
+-- Only the demo seed uses them; no test signs in with a password.
+create schema extensions;
+create function extensions.gen_salt(text) returns text language sql as $$ select 'stub-salt' $$;
+create function extensions.crypt(text, text) returns text language sql as $$ select 'stub:' || md5($1) $$;
 
 create function auth.uid()
 returns uuid

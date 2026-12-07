@@ -10,7 +10,8 @@ import { join } from "node:path";
 const ROOT = join(__dirname, "..", "..");
 const MIGRATIONS_DIR = join(ROOT, "supabase", "migrations");
 
-export async function createTestDb(): Promise<PGlite> {
+/** `demo: true` also loads supabase/seed-demo.sql (demo SLP and synthetic progress data). */
+export async function createTestDb(opts: { demo?: boolean } = {}): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(readFileSync(join(__dirname, "supabase-stub.sql"), "utf8"));
   for (const file of readdirSync(MIGRATIONS_DIR)
@@ -19,6 +20,7 @@ export async function createTestDb(): Promise<PGlite> {
     await db.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
   }
   await db.exec(readFileSync(join(ROOT, "supabase", "seed.sql"), "utf8"));
+  if (opts.demo) await db.exec(readFileSync(join(ROOT, "supabase", "seed-demo.sql"), "utf8"));
   return db;
 }
 

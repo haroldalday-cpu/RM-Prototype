@@ -9,3 +9,5 @@ supabase/.temp
 supabase/.branches
 package-lock.json
 PRD.md
+**/.venv
+**/.pytest_cache

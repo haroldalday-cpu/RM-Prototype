@@ -50,3 +50,8 @@ next-env.d.ts
 # supabase local
 supabase/.branches
 supabase/.temp
+
+# python (analytics service)
+.venv/
+__pycache__/
+.pytest_cache/

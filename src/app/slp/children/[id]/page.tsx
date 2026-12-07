@@ -44,13 +44,16 @@ async function ChildProfile({ params, searchParams }: PageProps<"/slp/children/[
         ) : null}
       </div>
       {saved ? <FormAlert success="Child profile created." /> : null}
-      {!archived ? (
-        <div>
+      <div className="flex flex-wrap gap-3">
+        {!archived ? (
           <Link href={`/slp/sessions/new?child=${child.id}`} className={buttonClass("primary")}>
             Start session
           </Link>
-        </div>
-      ) : null}
+        ) : null}
+        <Link href={`/slp/children/${child.id}/progress`} className={buttonClass("secondary")}>
+          Progress
+        </Link>
+      </div>
       <p className="text-sm text-zinc-700">
         Consent on file and inclusion criteria confirmed when the profile was created.
       </p>

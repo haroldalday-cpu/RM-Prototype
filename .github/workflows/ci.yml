@@ -16,6 +16,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Analytics service environment
+        working-directory: services/analytics
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-dev.txt
       - run: npx playwright install --with-deps chromium
       - run: npm run ci
         env:

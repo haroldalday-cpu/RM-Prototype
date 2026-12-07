@@ -17,7 +17,9 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:status": "supabase status",
-    "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run test:e2e"
+    "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run test:analytics && npm run test:e2e",
+    "test:analytics": "node scripts/analytics.mjs test",
+    "analytics:dev": "node scripts/analytics.mjs dev"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

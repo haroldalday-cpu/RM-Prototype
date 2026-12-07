@@ -171,6 +171,13 @@ event_log      (id PK, slp_id FK, session_id FK null, type text, payload jsonb, 
 - Realtime: one public Supabase broadcast channel per session, named `session:<pair code>`. The SLP device is the source of truth; the child device says `hello` on connect and receives the current state. Messages carry only media and animation data (clip audio URL, mouth track, cutaway key, picture URL): no alias code, item text or notes. Anyone who knows an open session's pair code could listen to or send on that channel; that is accepted for the prototype because no personal data is sent and ratings are written only by the signed-in SLP. Private channels would need the child device to sign in.
 - The child device sends an `ack` for each state; the SLP device shows half the round trip as the sync delay, to check the 1 second target.
 
+**Additions made in milestone 7:**
+
+- `prediction.last_session_id` (the latest session the prediction used; one prediction per child, sound and latest session), `sessions_used`, `training_rows`, `fallback_reason` (why the ML method was not used). Compare `predicted_next` with the % correct of the session after `last_session_id` for the mean absolute error (section 11).
+- A prediction is made when a session ends and, if missing, when the SLP opens the progress page. The trend method is linear regression of overall % correct (all stages) over session number; the plateau flag uses the same rule whichever method is used. Sessions in which every window value is at or above 90% are not flagged (ceiling). Settings are in `src/config/analytics.ts`, all to confirm with the SLP consultant.
+- ML method: the Python service trains a random forest on each request from the SLP's own children (read under RLS) and keeps nothing. Features: current stage, sessions so far, sessions per week, last session % correct, and % of each rating type over the last 3 sessions. Used when the child has 5 or more sessions for the sound and there are 30 or more training rows; otherwise, or if the service fails, the trend method is used.
+- `supabase/seed-demo.sql`: local-only demo account and synthetic progress data, including a plateau.
+
 **Additions made in milestone 6:**
 
 - A report can be drafted only for an ended session, and `draft_generated_at` is stamped by the database.

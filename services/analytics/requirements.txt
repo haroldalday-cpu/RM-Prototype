@@ -1,0 +1,5 @@
+fastapi>=0.120
+uvicorn>=0.38
+scikit-learn>=1.7
+numpy>=2.3
+pydantic>=2.12
