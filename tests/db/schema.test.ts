@@ -57,11 +57,26 @@ describe("seed data", () => {
     }
   });
 
-  it("has no approved clips yet, so no item is usable in a session", async () => {
-    const { rows } = await db.query<{ n: number }>(
-      "select count(*)::int as n from public.content_item where clip_id is not null",
+  it("gives every seeded item an approved placeholder clip, logged as a seed approval", async () => {
+    const { rows } = await db.query<{ items: number; usable: number; logged: number }>(
+      `select (select count(*)::int from public.content_item) as items,
+              (select count(*)::int from public.usable_content_item) as usable,
+              (select count(*)::int from public.clip_review
+                where decision = 'approved' and note like 'Placeholder clip approved by seed data%') as logged`,
     );
-    expect(rows[0].n).toBe(0);
+    expect(rows[0].items).toBeGreaterThan(0);
+    expect(rows[0].usable).toBe(rows[0].items);
+    expect(rows[0].logged).toBe(rows[0].items);
+
+    const clip = await db.query<{ audio_path: string; ssml: string; tongue_view_key: string }>(
+      `select mc.audio_path, mc.ssml, mc.tongue_view_key from public.content_item ci
+       join public.mascot_clip mc on mc.id = ci.clip_id
+       join public.target_sound ts on ts.id = ci.target_sound_id
+       where ts.ipa = 'k' and ci.stage = 1`,
+    );
+    expect(clip.rows[0].audio_path).toMatch(/^placeholder\//);
+    expect(clip.rows[0].ssml).toContain('<phoneme alphabet="ipa" ph="k">');
+    expect(clip.rows[0].tongue_view_key).toBe("velar-stop");
   });
 });
 

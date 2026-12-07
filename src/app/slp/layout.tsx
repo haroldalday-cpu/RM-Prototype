@@ -20,6 +20,12 @@ export default function SlpLayout({ children }: LayoutProps<"/slp">) {
               >
                 Children
               </Link>
+              <Link
+                href="/slp/library"
+                className="text-teal-800 underline-offset-4 hover:underline"
+              >
+                Content library
+              </Link>
             </nav>
           </div>
           <Suspense fallback={null}>

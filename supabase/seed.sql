@@ -4,8 +4,10 @@
 -- criteria and practice items (PRD section 12). Every sound is marked
 -- is_placeholder = true.
 --
--- Items have no mascot clip yet, so none can be used in a session. Milestone 4
--- adds placeholder clips marked approved.
+-- Every seeded item gets a PLACEHOLDER mascot clip marked approved, so sessions
+-- can run before the clip pipeline (milestone 8) exists. Placeholder clips have
+-- audio_path 'placeholder/...' (no audio file) and a generic mouth track. Each
+-- approval is logged in clip_review with a note saying it came from seed data.
 
 insert into public.target_sound (id, ipa, label, description, tongue_view_key, is_placeholder, sort_order)
 values
@@ -81,3 +83,38 @@ from (values
   ('s', 4, 'See the sun.',   null,      1), ('s', 4, 'Sit on the bus.', null, 2)
 ) as v (ipa, stage, text, word_position, sort_order)
 join public.target_sound ts on ts.ipa = v.ipa;
+
+-- Placeholder clips, one per item, approved by seed data.
+do $$
+declare
+  r       record;
+  v_clip  uuid;
+begin
+  for r in
+    select ci.id, ci.text, ci.stage, ts.ipa, ts.tongue_view_key
+      from public.content_item ci
+      join public.target_sound ts on ts.id = ci.target_sound_id
+  loop
+    insert into public.mascot_clip
+      (ssml, audio_path, mouth_track, tongue_view_key, slp_approved, approved_at)
+    values (
+      case when r.stage = 1
+        then format('<speak><phoneme alphabet="ipa" ph="%s">%s</phoneme></speak>', r.ipa, r.text)
+        else format('<speak>%s</speak>', r.text)
+      end,
+      'placeholder/' || r.id || '.mp3',
+      '[{"t":0,"shape":"X"},{"t":0.05,"shape":"B"},{"t":0.15,"shape":"D"},{"t":0.35,"shape":"C"},{"t":0.5,"shape":"X"}]'::jsonb,
+      r.tongue_view_key,
+      true,
+      now()
+    )
+    returning id into v_clip;
+
+    update public.content_item set clip_id = v_clip where id = r.id;
+
+    insert into public.clip_review (clip_id, reviewer_id, decision, note)
+    values (v_clip, null, 'approved',
+            'Placeholder clip approved by seed data. Replace with a pipeline clip and SLP review (milestone 8).');
+  end loop;
+end;
+$$;

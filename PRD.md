@@ -156,6 +156,13 @@ event_log      (id PK, slp_id FK, session_id FK null, type text, payload jsonb, 
 - `content_item.sort_order`
 - `clip_review (id PK, clip_id FK, reviewer_id FK slp, decision text -- approved | rejected, note text, reviewed_at)`: every approval and rejection with its note (section 11). Clips are approved only through the `review_clip()` database function.
 
+**Additions made in milestone 4:**
+
+- View `usable_content_item` (active items whose clip is approved). Session setup reads it; trials are checked against it.
+- Storage bucket `content-pictures` (public, PNG/JPEG/WebP, 2 MB) for item pictures. Pictures show objects, never children.
+- Changing an item's text unlinks its clip, so the item is pending again. SLPs cannot attach clips to items themselves.
+- Seed data gives every seeded item a placeholder clip (`audio_path` starting `placeholder/`, generic mouth track) marked approved, with a `clip_review` row noting it was approved by seed data. These are replaced by the clip pipeline (milestone 8).
+
 Rules enforced by the database, not only the app: alias codes must match `C-` plus 4 or more digits (so a name cannot be stored); age 3 to 7; both F2 checkboxes must be true; a trial can only use an active item whose clip is approved and whose sound matches the session; a report is created as `draft`, its AI draft cannot be changed, `approved_at` is set by the database, and an approved report is final; changing a clip's audio, mouth track or cutaway withdraws its approval.
 
 **Rating scale (configurable, to be confirmed by the team's SLP consultant).** Store `rating` as a text code and define the allowed values in one config file `config/rating-scale.ts`. Default:

@@ -41,9 +41,10 @@ beforeAll(async () => {
   );
   usableItemP = items.rows.find((r) => r.target_sound_id === SOUND_P)!.id;
   usableItemS = items.rows.find((r) => r.target_sound_id === SOUND_S)!.id;
+  // An item added after seeding has no clip, so it is pending approval.
   pendingItemP = (
     await db.query<{ id: string }>(
-      "select id from public.content_item where target_sound_id = $1 and stage = 2 limit 1",
+      "insert into public.content_item (target_sound_id, stage, text) values ($1, 2, 'po') returning id",
       [SOUND_P],
     )
   ).rows[0].id;
