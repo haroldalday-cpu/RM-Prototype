@@ -21,6 +21,12 @@ export default function SlpLayout({ children }: LayoutProps<"/slp">) {
                 Children
               </Link>
               <Link
+                href="/slp/sessions"
+                className="text-teal-800 underline-offset-4 hover:underline"
+              >
+                Sessions
+              </Link>
+              <Link
                 href="/slp/library"
                 className="text-teal-800 underline-offset-4 hover:underline"
               >

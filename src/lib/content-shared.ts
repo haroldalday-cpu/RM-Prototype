@@ -27,14 +27,29 @@ export const PICTURE_TYPES = {
 } as const;
 export const PICTURE_MAX_BYTES = 2 * 1024 * 1024;
 
+export const CLIP_BUCKET = "mascot-clips";
+
+function publicObjectUrl(bucket: string, path: string, supabaseUrl: string | undefined) {
+  if (!supabaseUrl) return null;
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/${encoded}`;
+}
+
 /** Public URL of a picture in the content-pictures bucket. */
 export function pictureUrl(
   path: string,
   supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
 ): string | null {
-  if (!supabaseUrl) return null;
-  const encoded = path.split("/").map(encodeURIComponent).join("/");
-  return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${PICTURE_BUCKET}/${encoded}`;
+  return publicObjectUrl(PICTURE_BUCKET, path, supabaseUrl);
+}
+
+/** Public URL of a clip's audio, or null for placeholder clips with no audio file. */
+export function clipAudioUrl(
+  audioPath: string,
+  supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL,
+): string | null {
+  if (isPlaceholderAudio(audioPath)) return null;
+  return publicObjectUrl(CLIP_BUCKET, audioPath, supabaseUrl);
 }
 
 /** Placeholder clips from seed data have no audio file yet (replaced in milestone 8). */
