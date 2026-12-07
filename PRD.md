@@ -1,0 +1,273 @@
+# PRD: AI-Assisted Articulation Therapy Tool (Prototype)
+
+**Product:** A web app that supports speech-language pathologists (SLPs) during articulation therapy for children aged 3 to 7 with repaired cleft lip and palate (CLP).
+**Status:** Prototype for an undergraduate thesis (BS Computer Engineering). Version 1.0, 2026-12-07.
+**Audience:** Claude Code and the development team. Read this whole file before writing code.
+
+---
+
+## 1. Summary
+
+The tool has two views that run in the browser on two separate devices during a live, therapist-guided session:
+
+- **Therapist interface (SLP device):** set up the session, choose target sound and stage, rate each of the child's productions, add remarks, decide when the child advances, review AI outputs, approve reports.
+- **Child practice view (child device):** an animated mascot models the correct articulatory placement of the target (front-face lip-sync **and** a side cutaway view of the tongue), with visual prompts and simple rewards.
+
+The SLP's ratings feed three AI-assisted features:
+
+1. **Mascot articulation modeling:** text-to-speech (TTS) audio plus lip-sync and tongue-view animation for every sound, syllable, word and phrase. Every clip is approved by an SLP before use.
+2. **Predictive analytics:** estimates each child's progress trend per target sound and flags possible plateaus, as decision support.
+3. **Session documentation:** drafts a session report (template for facts plus a language model for the summary) that the SLP edits and approves.
+
+This is a **tool, not a game.** Do not use the word "game" in the UI, code names or docs.
+
+---
+
+## 2. Non-negotiable principles
+
+These come from the thesis scope. Any feature that breaks one is out of scope, even if it seems helpful.
+
+1. **AI assists, the SLP decides.** The system never evaluates, scores or diagnoses the child's speech.
+2. **No speech capture.** Do not access the microphone. Do not record, upload or analyse the child's voice. The only judgment of a production is the SLP's rating.
+3. **Every AI output passes an SLP gate.** Predictions are shown as "for SLP review". Draft reports are saved as `draft` and become `approved` only after the SLP clicks Approve. Mascot clips are unusable until `slp_approved = true`.
+4. **The SLP controls progression.** Stage advancement is a manual SLP action. The system may display % correct, but never advances a child automatically.
+5. **Privacy by design (Philippine Data Privacy Act of 2012, RA 10173).** Children are stored by alias code, never by real name. Only anonymised fields are sent to any external AI service. Data is encrypted in transit and at rest. Each SLP sees only their own children.
+6. **English only** for the prototype.
+
+---
+
+## 3. Users and roles
+
+| Role | Device | What they do |
+| --- | --- | --- |
+| SLP (primary user) | Laptop, tablet or phone browser | Everything except watching the mascot |
+| Child (3 to 7 years) | Tablet or laptop browser, paired to a session | Watches, listens, imitates, taps to continue |
+| SLP content reviewer | Same as SLP | Approves mascot clips before use (any SLP account with `can_review_content = true`) |
+
+There is **no admin role** in the prototype. SLPs self-register with name, email, password and PRC license number. Store the license number; manual verification is out of scope.
+
+The child view must work for pre-readers: no instructions that require reading, large touch targets (at least 64 px), audio and pictures for every prompt.
+
+---
+
+## 4. Scope
+
+### In scope (prototype)
+
+- SLP sign-up, login, logout
+- Child profiles (alias code, age, repair date, notes)
+- Content library: target sounds and practice items for the 4 stages
+- Mascot clip pipeline (TTS, lip-sync, tongue view) with SLP approval
+- Session setup and pairing a child device by code or QR
+- Live session: mascot modeling on the child device, one-tap rating on the SLP device, real-time sync
+- Remarks and manual stage advancement
+- End of session: draft report, SLP edit, approve
+- Progress dashboard per child and target sound, with trend and plateau flag
+- Anonymised data export (CSV) for the thesis analysis
+- Evaluation logging (see section 11)
+
+### Out of scope
+
+- Any speech recognition, scoring or microphone access
+- Native mobile or desktop apps
+- Languages other than English
+- Admin console, billing, multi-clinic management
+- Parent or guardian accounts
+- Children with co-occurring neurodevelopmental conditions or resonance disorders needing surgical or prosthetic management (a clinical exclusion, not a software feature; show it in the child profile form as a confirmation checkbox)
+
+---
+
+## 5. Recommended tech stack
+
+These are recommendations. Confirm with the team before scaffolding. If the team changes a choice, update this section.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Frontend + API routes | Next.js (App Router), TypeScript, Tailwind CSS | One codebase for both views, server routes for AI calls |
+| Database, auth, realtime, file storage | Supabase (Postgres, Auth, Realtime, Storage, Row Level Security) | Gives real-time sync between the two devices and per-SLP access rules with little custom backend |
+| Mascot rendering | SVG sprites animated in React (or Rive if the team has an artist) | Lightweight, runs in any browser |
+| TTS | A cloud TTS that accepts SSML `<phoneme alphabet="ipa">` tags (e.g. Azure AI Speech) | Precise pronunciation of isolated sounds such as /p/ |
+| Lip-sync | Rhubarb Lip Sync run on the TTS audio (offline, in the content pipeline). Alternative: TTS viseme events if the engine provides them | Produces a timed mouth-shape track per clip |
+| Predictive analytics | Python service (FastAPI + scikit-learn), called by a Next.js route | Standard ML tooling the thesis can describe |
+| Report summary | A language model API, model name set in an environment variable (e.g. Claude) | Writes the narrative summary from anonymised fields |
+| Testing | Vitest (unit), Playwright (end-to-end), pytest (analytics) | |
+
+Environment variables live in `.env.local` and are never committed. Provide `.env.example`.
+
+---
+
+## 6. Architecture
+
+```
+Users:            SLP (own device)                    Child (separate device)
+                        |                                       ^
+Presentation:   Therapist interface  --- realtime sync --->  Child practice view
+                        |                                       |
+Application:   SLP review & approval | Session manager | Content library
+                        |
+AI (support):  Predictive analytics | Session documentation | Mascot articulation model
+                        |
+Data (cloud):  Postgres (anonymised) | Approved reports | Storage: audio, animations, pictures
+```
+
+- Both views are routes of the same Next.js app: `/slp/...` and `/child/[sessionCode]`.
+- The child device joins a session with a 6-character code or QR shown on the SLP device. It needs no login; it is bound to one live session and can only read the current prompt.
+- Session state (current item, stage, "play model", "show reward") is broadcast over a Supabase Realtime channel per session. Target end-to-end delay: under 1 second.
+- If the SLP device loses connection, ratings are queued in browser storage (IndexedDB) and synced when the connection returns. Show a visible "offline, will sync" badge.
+- Media files are cached in the browser after first load.
+
+---
+
+## 7. Data model
+
+Postgres tables. Every table with child data has Row Level Security so an SLP can read and write only rows linked to their own `slp_id`.
+
+```
+slp            (id uuid PK = auth user id, full_name, email, license_no, can_review_content bool, created_at)
+child          (id uuid PK, slp_id FK, alias_code text unique, age_years int, repair_date date,
+                notes text, exclusion_confirmed bool, consent_on_file bool, created_at)
+target_sound   (id PK, ipa text, label text, description text)          -- e.g. /p/, "p as in pig"
+content_item   (id PK, target_sound_id FK, stage int 1..4, text text,
+                word_position text null  -- initial | medial | final (stage 3+)
+                picture_path text null, clip_id FK null, active bool)
+mascot_clip    (id PK, ssml text, audio_path text, mouth_track jsonb,     -- [{t: seconds, shape: "A".."H"|"X"}]
+                tongue_view_key text,                                     -- which cutaway sprite set to show
+                slp_approved bool default false, approved_by FK slp null, approved_at timestamptz null)
+session        (id PK, slp_id FK, child_id FK, pair_code text, status text  -- setup | live | ended
+                started_at, ended_at, remarks text)
+trial          (id PK, session_id FK, content_item_id FK, stage int, rating text,
+                rated_at timestamptz)
+stage_progress (child_id FK, target_sound_id FK, current_stage int, advanced_at, advanced_by FK slp,
+                PK(child_id, target_sound_id))
+prediction     (id PK, child_id FK, target_sound_id FK, generated_at, method text  -- "trend" | "ml"
+                trend_slope numeric, predicted_next numeric, plateau_flag bool,
+                confidence text, seen_by_slp_at timestamptz null)
+report         (id PK, session_id FK unique, draft_text text, final_text text null,
+                status text  -- draft | approved
+                draft_generated_at, approved_at null, edit_seconds int null)
+event_log      (id PK, slp_id FK, session_id FK null, type text, payload jsonb, at timestamptz)
+```
+
+**Rating scale (configurable, to be confirmed by the team's SLP consultant).** Store `rating` as a text code and define the allowed values in one config file `config/rating-scale.ts`. Default:
+
+| Code | Label | Counts as correct |
+| --- | --- | --- |
+| `correct` | Correct | yes |
+| `distortion` | Distortion | no |
+| `compensatory` | Compensatory (e.g. glottal stop, pharyngeal fricative) | no |
+| `substitution` | Substitution | no |
+| `omission` | Omission | no |
+
+**Target sounds** are also config, seeded from `supabase/seed.sql`. Seed a placeholder set of pressure consonants (/p/, /b/, /t/, /d/, /k/, /g/, /s/) and mark it "placeholder until SLP consultant confirms".
+
+---
+
+## 8. Features and acceptance criteria
+
+### F1. SLP account
+- Sign up with full name, email, password, license number. Log in, log out, reset password.
+- **Done when:** a new SLP can register and log in; an SLP cannot see another SLP's children (verified by an RLS test).
+
+### F2. Child profiles
+- Create, edit, archive a child with alias code (auto-suggested, e.g. `C-0007`), age, repair date, notes, and two required checkboxes: "Parent/guardian consent on file" and "Child meets inclusion criteria".
+- Never ask for the child's real name.
+- **Done when:** a child cannot be created without both checkboxes; the child list shows alias codes only.
+
+### F3. Content library
+- Browse target sounds and their items by stage: 1 isolated sound, 2 syllables (CV and VC), 3 words (initial, medial, final position, with a picture), 4 phrases and sentences.
+- Add or edit items. An item with no approved clip shows "clip pending approval" and cannot be used in a session.
+- **Done when:** the seeded content shows for all 4 stages of at least one sound, and unapproved items are blocked from session setup.
+
+### F4. Mascot clip pipeline and approval
+- A script `scripts/build-clips` takes each content item, builds SSML with an IPA phoneme tag, calls TTS, saves the audio to Storage, runs Rhubarb Lip Sync on the audio to produce `mouth_track`, and assigns `tongue_view_key` from the target sound.
+- Review screen for SLPs with `can_review_content`: play the clip with both mascot views, then Approve or Reject with a note.
+- **Done when:** a reviewer can approve a clip, and only approved clips play in a session.
+
+### F5. Child practice view
+- Full-screen route `/child/[pairCode]`. Shows a waiting screen until the SLP starts.
+- Shows the mascot front view (mouth shapes follow `mouth_track` in sync with the audio) and, beside it, the side cutaway view showing tongue placement for the target sound.
+- Shows the item's picture (stage 3 and up) and plays the model when the SLP taps "Play model" or the child taps the mascot.
+- Shows a short reward animation when the SLP sends "reward". No points, scores, levels or leaderboards.
+- No text the child must read. No microphone permission request, ever.
+- **Done when:** on a tablet, the view follows SLP actions within 1 second and the mascot's mouth matches the audio.
+
+### F6. Live session (SLP device)
+- Set up: choose child, target sound, starting stage (defaults to `stage_progress.current_stage`), item list. Show pair code and QR.
+- During the session: current item, "Play model", one-tap rating buttons (from the rating scale config), "Next item", "Reward", remarks box, running count of trials and % correct for this stage.
+- "Advance stage" button asks for confirmation and writes `stage_progress`. Never automatic.
+- Works offline as described in section 6.
+- **Done when:** an SLP can run a session of 20 trials across 2 stages with ratings saved and visible after a page reload.
+
+### F7. Session report
+- On "End session", generate a draft:
+  - **Template part (no AI):** date, alias code, target sound, stages practiced, number of trials, ratings per stage, % correct, stage changes, SLP remarks.
+  - **Summary part (language model):** a 3 to 5 sentence narrative. Send only the anonymised template fields. Never send the alias code, notes or any free-text field other than remarks. The prompt must tell the model not to make diagnoses or clinical recommendations.
+- SLP edits the draft in a text editor, then clicks Approve. Store both `draft_text` and `final_text`, and the time spent editing.
+- Export the approved report as PDF.
+- **Done when:** a report cannot be marked approved without the SLP clicking Approve, and the draft is clearly labelled "AI-generated draft, review before approving".
+
+### F8. Progress analytics
+- Per child and target sound: chart % correct per session over time, by stage.
+- **Trend method (works from 3 sessions):** linear regression of % correct over session number. Show slope as "improving / steady / declining".
+- **Plateau flag:** no improvement above a threshold over the last N sessions. Put N and the threshold in config (defaults: N = 3, threshold = 5 percentage points) and mark them "to confirm with SLP consultant".
+- **ML method (when enough data):** a model in the Python service (start with random forest regression) trained on features: current stage, sessions so far, session frequency, recent % correct per rating type. Use it only when the child has at least the configured minimum sessions and the model has enough training rows; otherwise fall back to the trend method. Record which method was used.
+- Every prediction is labelled "Decision support. The SLP decides." and logs when the SLP first views it.
+- **Done when:** the dashboard shows a trend after 3 sessions and a plateau flag on seeded plateau data, with the method shown.
+
+### F9. Privacy and data handling
+- RLS on every table with child data, tested.
+- No real names anywhere. No microphone use anywhere (add a test that fails if `getUserMedia` appears in the codebase).
+- Anonymised CSV export of trials, sessions and predictions for the thesis analysis (alias codes replaced by random IDs).
+- **Done when:** the RLS test, the microphone test and the export work.
+
+---
+
+## 9. Non-functional requirements
+
+- Latest Chrome, Edge, Safari and Firefox; tablet-first layout for the child view, laptop-first for the SLP view.
+- Real-time sync delay under 1 second on a normal clinic connection.
+- Child view loads in under 3 seconds after first visit (media cached).
+- Accessibility: WCAG AA contrast on the SLP view; large touch targets on the child view.
+- All secrets in environment variables; no keys in client code.
+
+---
+
+## 10. Build order for Claude Code
+
+Work in this order. Finish each milestone with passing tests before starting the next. Commit after each milestone.
+
+1. **Scaffold:** Next.js + TypeScript + Tailwind, Supabase project wiring, `.env.example`, lint, Vitest, Playwright, CI script.
+2. **Data:** migrations for section 7, RLS policies, seed data (placeholder sounds and items), RLS tests.
+3. **Auth and child profiles:** F1, F2.
+4. **Content library:** F3, with placeholder mascot clips marked approved in seed data so later steps can run.
+5. **Live session:** F6 SLP side and F5 child view with realtime pairing. Use simple placeholder mascot sprites (mouth shapes A to H and X, plus one cutaway per sound).
+6. **Reports:** F7 template part first, then the language model summary, then edit and approve.
+7. **Analytics:** F8 trend method and plateau flag in TypeScript first, then the Python ML service.
+8. **Clip pipeline:** F4 script and approval screen.
+9. **Privacy and evaluation:** F9 and section 11.
+10. **Polish:** offline queue, PDF export, accessibility pass.
+
+---
+
+## 11. Evaluation support (for the thesis)
+
+The thesis evaluates functionality, articulatory modeling accuracy, predictive analytics performance, documentation quality, usability and child engagement. The app must log what those need:
+
+- `event_log` entries for session start and end, every rating, stage advance, prediction viewed, report generated, report approved.
+- Report edit time (`edit_seconds`) and draft vs final text, to measure documentation time saved and how much SLPs changed the draft.
+- Prediction vs actual: store each prediction's `predicted_next` so it can later be compared with the next session's actual % correct (mean absolute error).
+- Clip approval and rejection notes, for modeling accuracy.
+
+---
+
+## 12. Open items
+
+| Item | Owner | Default until decided |
+| --- | --- | --- |
+| Rating scale | SLP consultant | The 5-code scale in section 7 |
+| Target sound list and stage criteria | SLP consultant | Placeholder pressure consonants |
+| Plateau rule (N sessions, threshold) | SLP consultant | N = 3, 5 points |
+| Mascot art and cutaway drawings | Team | Simple placeholder SVGs |
+| TTS provider and voice | Team | Any engine with SSML phoneme support |
+| Language model provider for summaries | Team | Set by environment variable |
+| Stage advance mid-session or between sessions | SLP consultant | Allowed mid-session |
