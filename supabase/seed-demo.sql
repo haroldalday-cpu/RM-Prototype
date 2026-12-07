@@ -10,6 +10,11 @@
 --   C-9003 to C-9008  /t/, 8 improving sessions each, so the ML method has
 --           enough training rows (more than 30 session-to-next-session pairs).
 -- Numbers are synthetic, made up for the demo; they are not from any child.
+--
+-- The demo account is also a content reviewer, and one demo item ("pah",
+-- /p/ stage 2) has a clip WAITING FOR REVIEW at /slp/library/review. That clip
+-- has no audio file (only the mouth moves); real clips come from
+-- `npm run clips:build`.
 
 do $$
 declare
@@ -118,3 +123,20 @@ begin
   end loop;
 end;
 $$;
+
+-- Demo reviewer and one clip waiting for review (see the header).
+update public.slp set can_review_content = true
+ where id = '20000000-0000-4000-8000-000000000001';
+
+with clip as (
+  insert into public.mascot_clip (ssml, audio_path, mouth_track, tongue_view_key)
+  values (
+    '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><voice name="en-US-AnaNeural"><prosody rate="-20%"><phoneme alphabet="ipa" ph="pɑ">pah</phoneme></prosody></voice></speak>',
+    'placeholder/demo-pah.wav',
+    '[{"t":0,"shape":"X"},{"t":0.05,"shape":"A"},{"t":0.15,"shape":"D"},{"t":0.5,"shape":"X"}]',
+    'bilabial-stop'
+  )
+  returning id
+)
+insert into public.content_item (target_sound_id, stage, text, ipa, sort_order, clip_id)
+select '10000000-0000-4000-8000-000000000001', 2, 'pah', 'pɑ', 90, id from clip;

@@ -94,6 +94,18 @@ describe("demo seed", () => {
     expect(rows[1].sessions).toBe(3);
   });
 
+  it("makes the demo SLP a reviewer with one clip waiting for review", async () => {
+    const { rows } = await runAs(db, DEMO_SLP, (tx) =>
+      tx.query<{ text: string; slp_approved: boolean; reviewer: boolean }>(
+        `select ci.text, mc.slp_approved,
+                (select can_review_content from public.slp where id = auth.uid()) as reviewer
+           from public.content_item ci join public.mascot_clip mc on mc.id = ci.clip_id
+          where not mc.slp_approved`,
+      ),
+    );
+    expect(rows).toEqual([{ text: "pah", slp_approved: false, reviewer: true }]);
+  });
+
   it("is invisible to other SLPs", async () => {
     const { rows } = await runAs(db, otherSlp, (tx) =>
       tx.query("select id from public.child where alias_code like 'C-90%'"),

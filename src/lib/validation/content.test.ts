@@ -21,6 +21,7 @@ describe("parseContentItem (F3)", () => {
       data: {
         stage: 3,
         text: "pig",
+        ipa: null,
         wordPosition: "initial",
         active: true,
         picture: pic,
@@ -102,5 +103,21 @@ describe("pictureUrl", () => {
     expect(pictureUrl("items/a b/c.png", "https://x.supabase.co/")).toBe(
       "https://x.supabase.co/storage/v1/object/public/content-pictures/items/a%20b/c.png",
     );
+  });
+});
+
+describe("item pronunciation (F4)", () => {
+  const ipa = (value: string) => parseContentItem(form({ stage: "2", text: "pa", ipa: value }));
+
+  it("keeps IPA, dropping brackets or slashes around it", () => {
+    expect(ipa("pɑ")).toMatchObject({ ok: true, data: { ipa: "pɑ" } });
+    expect(ipa(" [pɑ] ")).toMatchObject({ ok: true, data: { ipa: "pɑ" } });
+    expect(ipa("/pɑ/")).toMatchObject({ ok: true, data: { ipa: "pɑ" } });
+    expect(ipa("")).toMatchObject({ ok: true, data: { ipa: null } });
+  });
+
+  it("refuses characters that could break the SSML, and very long values", () => {
+    expect(ipa('p"><x')).toMatchObject({ ok: false, errors: { ipa: "Use IPA symbols only." } });
+    expect(ipa("p".repeat(101))).toMatchObject({ ok: false });
   });
 });

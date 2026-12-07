@@ -20,7 +20,7 @@ const NOTICES: Record<string, { success?: string; error?: string }> = {
   saved: { success: "Changes saved." },
   "text-changed": {
     success:
-      "Changes saved. The text changed, so this item needs a new clip and approval before it can be used in a session.",
+      "Changes saved. The text or pronunciation changed, so this item needs a new clip and approval before it can be used in a session.",
   },
 };
 
@@ -62,6 +62,7 @@ async function EditItem({ params, searchParams }: PageProps<"/slp/library/items/
         initial={{
           stage: item.stage,
           text: item.text,
+          ipa: item.ipa,
           wordPosition: item.word_position,
           active: item.active,
           picturePath: item.picture_path,

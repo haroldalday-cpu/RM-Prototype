@@ -84,6 +84,17 @@ from (values
 ) as v (ipa, stage, text, word_position, sort_order)
 join public.target_sound ts on ts.ipa = v.ipa;
 
+-- Pronunciation for the TTS phoneme tag (milestone 8). Stage 1: the sound
+-- itself. Stage 2: the syllable spellings map to IPA vowels (a -> ɑ,
+-- ee -> i, oo -> u) and g -> ɡ. Words and phrases are read as text.
+update public.content_item ci
+   set ipa = case
+     when ci.stage = 1 then ts.ipa
+     else replace(replace(replace(replace(ci.text, 'ee', 'i'), 'oo', 'u'), 'a', 'ɑ'), 'g', 'ɡ')
+   end
+  from public.target_sound ts
+ where ts.id = ci.target_sound_id and ci.stage in (1, 2);
+
 -- Placeholder clips, one per item, approved by seed data.
 do $$
 declare

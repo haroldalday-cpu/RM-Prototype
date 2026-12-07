@@ -20,14 +20,19 @@ describe("ItemForm (F3)", () => {
     expect(screen.getByLabelText("Position of the target sound (optional)")).toBeInTheDocument();
   });
 
-  it("warns in edit mode that changing the text needs a new clip", () => {
+  it("warns in edit mode that changing the text or IPA needs a new clip", () => {
     render(
-      <ItemForm mode="edit" action={vi.fn()} initial={{ stage: 2, text: "pa", active: true }} />,
+      <ItemForm
+        mode="edit"
+        action={vi.fn()}
+        initial={{ stage: 2, text: "pa", ipa: "pɑ", active: true }}
+      />,
     );
     expect(
-      screen.getByText(/Changing it means the item needs a new clip and approval/),
-    ).toBeInTheDocument();
+      screen.getAllByText(/Changing it means the item needs a new clip and approval/),
+    ).toHaveLength(2);
     expect(screen.getByLabelText("Text")).toHaveValue("pa");
+    expect(screen.getByLabelText("Pronunciation in IPA (optional)")).toHaveValue("pɑ");
     expect(screen.getByRole("checkbox", { name: /Active/ })).toBeChecked();
   });
 });

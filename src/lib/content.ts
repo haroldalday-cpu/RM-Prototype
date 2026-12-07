@@ -15,6 +15,7 @@ export type LibraryItem = {
   target_sound_id: string;
   stage: number;
   text: string;
+  ipa: string | null;
   word_position: "initial" | "medial" | "final" | null;
   picture_path: string | null;
   active: boolean;
@@ -25,7 +26,7 @@ export type LibraryItem = {
 type ItemRow = Omit<LibraryItem, "status"> & { clip: { slp_approved: boolean } | null };
 
 const ITEM_COLUMNS =
-  "id, target_sound_id, stage, text, word_position, picture_path, active, sort_order, clip:mascot_clip(slp_approved)";
+  "id, target_sound_id, stage, text, ipa, word_position, picture_path, active, sort_order, clip:mascot_clip(slp_approved)";
 
 function withStatus(row: ItemRow): LibraryItem {
   const { clip, ...rest } = row;

@@ -5,13 +5,14 @@ import { describedBy, Field, FormAlert, inputClass, SubmitButton } from "@/compo
 import { positionRule, stageHasPicture, STAGES, WORD_POSITIONS } from "@/config/stages";
 import { pictureUrl } from "@/lib/content-shared";
 import type { FormState } from "@/lib/form-state";
-import { ITEM_TEXT_MAX, type ItemFormField } from "@/lib/validation/content";
+import { ITEM_IPA_MAX, ITEM_TEXT_MAX, type ItemFormField } from "@/lib/validation/content";
 
 type Action = (prev: FormState<ItemFormField>, form: FormData) => Promise<FormState<ItemFormField>>;
 
 export type ItemFormInitial = {
   stage: number;
   text?: string;
+  ipa?: string | null;
   wordPosition?: string | null;
   active?: boolean;
   picturePath?: string | null;
@@ -72,6 +73,27 @@ export function ItemForm({
           autoComplete="off"
           className={inputClass}
           {...describedBy("text", { error: e.text, hint: true })}
+        />
+      </Field>
+
+      <Field
+        id="ipa"
+        label="Pronunciation in IPA (optional)"
+        hint={
+          "For the mascot's voice, e.g. pɑ for pa. Without it, stage 1 uses the target sound and other stages read the text. " +
+          (mode === "edit" ? "Changing it means the item needs a new clip and approval." : "")
+        }
+        error={e.ipa}
+      >
+        <input
+          id="ipa"
+          name="ipa"
+          maxLength={ITEM_IPA_MAX}
+          defaultValue={v?.ipa ?? initial.ipa ?? ""}
+          autoComplete="off"
+          spellCheck={false}
+          className={`${inputClass} font-mono`}
+          {...describedBy("ipa", { error: e.ipa, hint: true })}
         />
       </Field>
 

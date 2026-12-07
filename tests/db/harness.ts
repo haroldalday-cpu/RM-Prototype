@@ -48,7 +48,11 @@ export async function createSlp(
   return id;
 }
 
-type Actor = { role: "authenticated"; uid: string } | { role: "anon" };
+type Actor =
+  | { role: "authenticated"; uid: string }
+  | { role: "anon" }
+  /** Server scripts such as the clip pipeline: bypasses RLS, like Supabase's service key. */
+  | { role: "service_role" };
 
 /**
  * Runs `fn` as the given actor inside a transaction that is always rolled back,

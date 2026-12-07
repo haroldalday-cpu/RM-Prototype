@@ -171,6 +171,13 @@ event_log      (id PK, slp_id FK, session_id FK null, type text, payload jsonb, 
 - Realtime: one public Supabase broadcast channel per session, named `session:<pair code>`. The SLP device is the source of truth; the child device says `hello` on connect and receives the current state. Messages carry only media and animation data (clip audio URL, mouth track, cutaway key, picture URL): no alias code, item text or notes. Anyone who knows an open session's pair code could listen to or send on that channel; that is accepted for the prototype because no personal data is sent and ratings are written only by the signed-in SLP. Private channels would need the child device to sign in.
 - The child device sends an `ack` for each state; the SLP device shows half the round trip as the sync delay, to check the 1 second target.
 
+**Additions made in milestone 8:**
+
+- `content_item.ipa`: optional pronunciation in IPA for the TTS phoneme tag. Stage 1 items without one use the target sound's IPA; other items without one are read as text. Seed data sets it for stages 1 and 2 (a → ɑ, ee → i, oo → u). Changing text or IPA unlinks the clip.
+- `attach_new_clip()`: the clip pipeline's only write, service role only. Inserts an unapproved clip and links it to its item in one transaction; refuses placeholder audio. Clips are still approved only through `review_clip()`.
+- `scripts/build-clips.mts` (`npm run clips:build`): Azure AI Speech REST (24 kHz 16-bit mono WAV), Rhubarb Lip Sync with the phonetic recogniser and the item text as dialog, audio at `mascot-clips/clips/<item id>/<clip id>.wav`. Builds for items with no clip or a rejected clip; pending clips wait for review. Voice rate is -20% (to confirm with the SLP consultant).
+- Review screen `/slp/library/review` for SLPs with `can_review_content`: clips waiting for review with both mascot views, Approve or Reject (a note is required to reject), and recent decisions with notes.
+
 **Additions made in milestone 7:**
 
 - `prediction.last_session_id` (the latest session the prediction used; one prediction per child, sound and latest session), `sessions_used`, `training_rows`, `fallback_reason` (why the ML method was not used). Compare `predicted_next` with the % correct of the session after `last_session_id` for the mean absolute error (section 11).

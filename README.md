@@ -28,7 +28,26 @@ npm run analytics:dev # http://127.0.0.1:8000, the ANALYTICS_SERVICE_URL default
 `npm run db:reset` also loads `supabase/seed-demo.sql`: a local-only demo account
 (`demo-slp@example.test` / `demo-password-123`) with synthetic progress data. Child C-9001 shows a
 plateau, C-9002 a trend from exactly 3 sessions, and C-9003 to C-9008 give the ML method enough
-training rows.
+training rows. The demo account is also a content reviewer, with one clip ("pah") waiting for review.
+
+## Mascot clips (F4)
+
+`npm run clips:build` makes the mascot's model clips: for each item with no clip (or a rejected one) it
+builds SSML with an IPA phoneme tag, calls Azure AI Speech, runs
+[Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) on the audio for the mouth track,
+uploads the WAV to the `mascot-clips` bucket and links a new, **unapproved** clip. A content reviewer
+then plays each clip with both mascot views and approves or rejects it at `/slp/library/review`.
+Only items with an approved clip can be used in a session.
+
+1. Install Rhubarb Lip Sync (release zip) and put it on `PATH`, or set `RHUBARB_PATH`.
+2. In `.env.local` set `SUPABASE_SERVICE_ROLE_KEY`, `TTS_PROVIDER=azure`, `TTS_KEY`, `TTS_REGION` and,
+   optionally, `TTS_VOICE` (default `en-US-AnaNeural`).
+3. `npm run clips:build -- --dry-run` prints the SSML for every item that needs a clip.
+4. `npm run clips:build` (options: `--sound p`, `--item <id>`, `--include-placeholders` to replace the
+   seed's placeholder clips, `--limit N`).
+
+Item pronunciation is set in the item form ("Pronunciation in IPA"). Changing an item's text or IPA
+unlinks its clip, so the item needs a new clip and approval.
 
 ## Scripts
 
@@ -41,6 +60,7 @@ training rows.
 | `E2E_SUPABASE=1 npm run test:e2e`           | Also runs the full sign-up and child-profile flow; needs a running Supabase stack in `.env.local` |
 | `npm run test:analytics`                    | pytest for the analytics service (needs `services/analytics/.venv`)                               |
 | `npm run analytics:dev`                     | Runs the analytics service on port 8000                                                           |
+| `npm run clips:build`                       | Mascot clip pipeline (see above)                                                                  |
 | `npm run ci`                                | Everything CI runs (same as `.github/workflows/ci.yml`)                                           |
 | `npm run db:start` / `db:stop` / `db:reset` | Local Supabase stack                                                                              |
 

@@ -59,7 +59,12 @@ export function useModelPlayback(prompt: Prompt | null) {
     const itemId = prompt.itemId;
     const track = normaliseTrack(prompt.clip.mouthTrack);
     const fallbackEnd = trackDuration(track);
+    // Called from a click (e.g. the reviewer preview), play() may come before unlock():
+    // create the element here, inside the user gesture, and point it at this clip.
+    const url = prompt.clip.audioUrl;
+    if (url && !audioRef.current) audioRef.current = new Audio();
     const el = audioRef.current;
+    if (url && el && el.src !== url) el.src = url;
     const started = performance.now();
     const elapsed = () => (performance.now() - started) / 1000;
 

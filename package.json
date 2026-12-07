@@ -19,7 +19,8 @@
     "db:status": "supabase status",
     "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run test:analytics && npm run test:e2e",
     "test:analytics": "node scripts/analytics.mjs test",
-    "analytics:dev": "node scripts/analytics.mjs dev"
+    "analytics:dev": "node scripts/analytics.mjs dev",
+    "clips:build": "tsx scripts/build-clips.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -48,6 +49,7 @@
     "prettier": "^3.10.2",
     "supabase": "^3.5.0",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

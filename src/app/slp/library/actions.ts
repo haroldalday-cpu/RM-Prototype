@@ -7,7 +7,7 @@ import { echoValues, type FormState } from "@/lib/form-state";
 import { createClient } from "@/lib/supabase/server";
 import { parseContentItem, type ItemFormField } from "@/lib/validation/content";
 
-const ECHO = ["stage", "text", "wordPosition", "active"] as const;
+const ECHO = ["stage", "text", "ipa", "wordPosition", "active"] as const;
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -51,6 +51,7 @@ export async function createItem(
       target_sound_id: soundId,
       stage: d.stage,
       text: d.text,
+      ipa: d.ipa,
       word_position: d.wordPosition,
       active: d.active,
       sort_order: (last?.sort_order ?? 0) + 1,
@@ -85,7 +86,7 @@ export async function updateItem(
   const supabase = await createClient();
   const { data: before } = await supabase
     .from("content_item")
-    .select("text, clip_id")
+    .select("text, ipa, clip_id")
     .eq("id", itemId)
     .maybeSingle();
   if (!before) return { error: "This item no longer exists.", values };
@@ -93,6 +94,7 @@ export async function updateItem(
   const update: Record<string, unknown> = {
     stage: d.stage,
     text: d.text,
+    ipa: d.ipa,
     word_position: d.wordPosition,
     active: d.active,
   };
@@ -108,6 +110,7 @@ export async function updateItem(
   const { error } = await supabase.from("content_item").update(update).eq("id", itemId);
   if (error) return { error: "Could not save the changes. Please try again.", values };
 
-  const textChanged = before.text !== d.text && before.clip_id !== null;
+  const textChanged =
+    (before.text !== d.text || (before.ipa ?? null) !== d.ipa) && before.clip_id !== null;
   redirect(`/slp/library/items/${itemId}?notice=${textChanged ? "text-changed" : "saved"}`);
 }
