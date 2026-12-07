@@ -8,8 +8,9 @@ import { requireSupabasePublicEnv } from "@/lib/env";
  * Create a new one per request. Uses the signed-in SLP's session; RLS applies.
  */
 export async function createClient() {
-  const { url, anonKey } = requireSupabasePublicEnv();
+  // Read cookies first: it marks the render as request-time, so nothing below runs at build.
   const cookieStore = await cookies();
+  const { url, anonKey } = requireSupabasePublicEnv();
 
   return createServerClient(url, anonKey, {
     cookies: {

@@ -1,0 +1,47 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { signOut } from "@/app/auth/actions";
+import { buttonClass } from "@/components/styles";
+import { getCurrentSlp } from "@/lib/auth/dal";
+
+export default function SlpLayout({ children }: LayoutProps<"/slp">) {
+  return (
+    <div className="flex flex-1 flex-col bg-zinc-50">
+      <header className="border-b border-zinc-200 bg-white">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-3">
+          <div className="flex items-center gap-6">
+            <Link href="/slp/children" className="font-semibold text-zinc-900">
+              Articulation Therapy Tool
+            </Link>
+            <nav aria-label="Main" className="flex gap-4 text-sm">
+              <Link
+                href="/slp/children"
+                className="text-teal-800 underline-offset-4 hover:underline"
+              >
+                Children
+              </Link>
+            </nav>
+          </div>
+          <Suspense fallback={null}>
+            <AccountMenu />
+          </Suspense>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">{children}</main>
+    </div>
+  );
+}
+
+async function AccountMenu() {
+  const slp = await getCurrentSlp();
+  return (
+    <div className="flex items-center gap-4 text-sm">
+      <span className="text-zinc-700">{slp.fullName}</span>
+      <form action={signOut}>
+        <button type="submit" className={buttonClass("secondary")}>
+          Sign out
+        </button>
+      </form>
+    </div>
+  );
+}

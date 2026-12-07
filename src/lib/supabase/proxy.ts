@@ -2,15 +2,19 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { readSupabasePublicEnv } from "@/lib/env";
 
+/** Pages a signed-in SLP has no reason to see. */
+const SIGNED_OUT_ONLY = ["/auth/login", "/auth/sign-up"];
+
 /**
- * Refreshes the SLP's Supabase auth session on each request so Server
- * Components see a valid session. Route protection is added in milestone 3.
+ * Refreshes the SLP's Supabase auth session on each request and does an
+ * early redirect for signed-out visitors. This is an optimistic check only:
+ * pages still verify the user (getCurrentSlp) and RLS guards the data.
  */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const env = readSupabasePublicEnv();
-  if (!env) return response; // Not configured yet (e.g. CI smoke tests).
+  if (!env) return response; // Not configured: pages show the configuration error.
 
   const supabase = createServerClient(env.url, env.anonKey, {
     cookies: {
@@ -34,7 +38,34 @@ export async function updateSession(request: NextRequest) {
 
   // Do not put code between createServerClient and getClaims(): it refreshes
   // the token, and skipping it can sign users out at random.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims?.sub);
+  const { pathname, search } = request.nextUrl;
+
+  if (!signedIn && (pathname === "/slp" || pathname.startsWith("/slp/"))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/login";
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    return redirectKeepingCookies(url, response);
+  }
+
+  if (signedIn && SIGNED_OUT_ONLY.includes(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/slp/children";
+    url.search = "";
+    return redirectKeepingCookies(url, response);
+  }
 
   return response;
+}
+
+/** A redirect that carries any refreshed auth cookies and cache headers. */
+function redirectKeepingCookies(url: URL, from: NextResponse): NextResponse {
+  const redirect = NextResponse.redirect(url);
+  for (const cookie of from.cookies.getAll()) redirect.cookies.set(cookie);
+  for (const key of ["cache-control", "expires", "pragma"]) {
+    const value = from.headers.get(key);
+    if (value) redirect.headers.set(key, value);
+  }
+  return redirect;
 }

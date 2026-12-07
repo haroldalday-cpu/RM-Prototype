@@ -22,14 +22,15 @@ npm run dev           # http://localhost:3000
 
 ## Scripts
 
-| Script                                      | What it does                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `npm run dev`                               | Dev server                                                                     |
-| `npm run lint` / `typecheck` / `format`     | ESLint, `tsc --noEmit`, Prettier                                               |
-| `npm test`                                  | Vitest unit tests, including PRD guardrails (no microphone, no "game" wording) |
-| `npm run test:e2e`                          | Playwright: builds, serves on port 3100, runs desktop and tablet projects      |
-| `npm run ci`                                | Everything CI runs (same as `.github/workflows/ci.yml`)                        |
-| `npm run db:start` / `db:stop` / `db:reset` | Local Supabase stack                                                           |
+| Script                                      | What it does                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run dev`                               | Dev server                                                                                        |
+| `npm run lint` / `typecheck` / `format`     | ESLint, `tsc --noEmit`, Prettier                                                                  |
+| `npm test`                                  | Vitest unit tests, including PRD guardrails (no microphone, no "game" wording)                    |
+| `npm run test:e2e`                          | Playwright: builds, serves on port 3100, runs desktop and tablet projects                         |
+| `E2E_SUPABASE=1 npm run test:e2e`           | Also runs the full sign-up and child-profile flow; needs a running Supabase stack in `.env.local` |
+| `npm run ci`                                | Everything CI runs (same as `.github/workflows/ci.yml`)                                           |
+| `npm run db:start` / `db:stop` / `db:reset` | Local Supabase stack                                                                              |
 
 ## Layout
 
