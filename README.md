@@ -36,5 +36,13 @@ npm run dev           # http://localhost:3000
 - `src/app/` routes (`/slp/...` therapist interface, `/child/[pairCode]` child view, from milestone 3 and 5)
 - `src/lib/supabase/` browser, server and proxy clients
 - `src/proxy.ts` refreshes the SLP auth session (Next 16 name for middleware)
-- `supabase/` local config, migrations and seed (milestone 2)
-- `tests/unit/`, `e2e/` tests
+- `src/config/` configurable clinical settings (rating scale)
+- `supabase/migrations/` schema and Row Level Security; `supabase/seed.sql` placeholder sounds and items
+- `tests/unit/`, `tests/db/`, `e2e/` tests
+
+## Database tests without Docker
+
+`tests/db/` runs the real migrations and seed in [PGlite](https://pglite.dev) (Postgres in-process)
+on top of `tests/db/supabase-stub.sql`, a small stand-in for Supabase's `auth` schema and roles.
+That is how the RLS tests run in `npm test` and CI. The stub is not Supabase: before relying on a
+change in production, also apply the migrations to a real Supabase stack (`npm run db:reset`).

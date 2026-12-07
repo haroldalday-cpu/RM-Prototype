@@ -148,6 +148,16 @@ report         (id PK, session_id FK unique, draft_text text, final_text text nu
 event_log      (id PK, slp_id FK, session_id FK null, type text, payload jsonb, at timestamptz)
 ```
 
+**Additions made in milestone 2** (see `supabase/migrations/`):
+
+- `target_sound.tongue_view_key` (cutaway set copied to the sound's clips), `target_sound.is_placeholder`, `target_sound.sort_order`
+- `child.archived_at` (F2 archive; children are archived, never deleted)
+- `session.target_sound_id` (one target sound per session, chosen at setup)
+- `content_item.sort_order`
+- `clip_review (id PK, clip_id FK, reviewer_id FK slp, decision text -- approved | rejected, note text, reviewed_at)`: every approval and rejection with its note (section 11). Clips are approved only through the `review_clip()` database function.
+
+Rules enforced by the database, not only the app: alias codes must match `C-` plus 4 or more digits (so a name cannot be stored); age 3 to 7; both F2 checkboxes must be true; a trial can only use an active item whose clip is approved and whose sound matches the session; a report is created as `draft`, its AI draft cannot be changed, `approved_at` is set by the database, and an approved report is final; changing a clip's audio, mouth track or cutaway withdraws its approval.
+
 **Rating scale (configurable, to be confirmed by the team's SLP consultant).** Store `rating` as a text code and define the allowed values in one config file `config/rating-scale.ts`. Default:
 
 | Code | Label | Counts as correct |
