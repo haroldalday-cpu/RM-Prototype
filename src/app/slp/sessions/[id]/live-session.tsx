@@ -13,6 +13,7 @@ import { nextSeq, type LiveMessage, type SessionStatus } from "@/lib/live/protoc
 import { createSessionApi, type SessionApi } from "@/lib/live/session-api";
 import { itemsForStage, nextItemId, stageStats } from "@/lib/live/session-logic";
 import { PairingPanel } from "./pairing-panel";
+import { generateReport } from "./report-actions";
 
 export type LiveTrial = { id: string; content_item_id: string; stage: number; rating: RatingCode };
 
@@ -35,6 +36,7 @@ export type LiveSessionProps = {
   /** For tests. */
   api?: SessionApi;
   openChannel?: OpenChannel;
+  draftReport?: (sessionId: string) => Promise<unknown>;
 };
 
 const MAX_STAGE = STAGES[STAGES.length - 1].stage;
@@ -42,6 +44,7 @@ const MAX_STAGE = STAGES[STAGES.length - 1].stage;
 export function LiveSession(props: LiveSessionProps) {
   const { session, items, sound, slpId } = props;
   const router = useRouter();
+  const draftReport = props.draftReport ?? generateReport;
   const api = useMemo(
     () =>
       props.api ??
@@ -201,8 +204,15 @@ export function LiveSession(props: LiveSessionProps) {
 
   const end = () =>
     run(async () => {
+      // Remarks go into the report, so save any the SLP has not left the box for.
+      if (!remarksSaved) {
+        await api.saveRemarks(remarks);
+        setRemarksSaved(true);
+      }
       await api.end();
       setStatus("ended");
+      // Draft the report straight away (F7). If this fails the summary page offers a button.
+      await draftReport(session.id).catch(() => undefined);
       setConfirming(null);
       router.refresh();
     });
@@ -367,8 +377,8 @@ export function LiveSession(props: LiveSessionProps) {
             aria-describedby="remarks-hint"
           />
           <p id="remarks-hint" className="text-xs text-zinc-600">
-            Saved when you leave the box. {remarksSaved ? "" : "Not saved yet."} Do not include
-            names.
+            Saved when you leave the box. {remarksSaved ? "" : "Not saved yet."} Remarks go into the
+            session report and its AI summary: do not include names.
           </p>
         </div>
       </section>

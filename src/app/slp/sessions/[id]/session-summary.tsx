@@ -3,8 +3,9 @@ import { RATING_SCALE } from "@/config/rating-scale";
 import { stageName } from "@/config/stages";
 import { statsByStage } from "@/lib/live/session-logic";
 import type { SessionRow, TrialRow } from "@/lib/sessions";
+import { ReportPanel, type ReportView } from "./report-panel";
 
-/** An ended session: ratings per stage. The report (F7) is added in milestone 6. */
+/** An ended session: ratings per stage and the session report (F7). */
 export function SessionSummary({
   childAlias,
   childId,
@@ -12,6 +13,7 @@ export function SessionSummary({
   session,
   trials,
   itemText,
+  report,
 }: {
   childAlias: string;
   childId: string;
@@ -19,6 +21,7 @@ export function SessionSummary({
   session: SessionRow;
   trials: TrialRow[];
   itemText: Map<string, string>;
+  report: ReportView | null;
 }) {
   const byStage = statsByStage(trials);
   const fmt = (iso: string | null) =>
@@ -81,6 +84,8 @@ export function SessionSummary({
           <p className="whitespace-pre-wrap text-sm text-zinc-800">{session.remarks}</p>
         </section>
       ) : null}
+
+      <ReportPanel sessionId={session.id} report={report} />
 
       <details className="max-w-2xl">
         <summary className="cursor-pointer text-sm text-teal-800 underline">All ratings</summary>

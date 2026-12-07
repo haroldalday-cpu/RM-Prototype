@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { getCurrentSlp } from "@/lib/auth/dal";
 import { getChild } from "@/lib/children";
 import { getSound } from "@/lib/content";
+import { getReport } from "@/lib/reports";
 import { getSession, listSessionItems, listTrials } from "@/lib/sessions";
 import { LiveSession } from "./live-session";
 import { SessionSummary } from "./session-summary";
@@ -39,6 +40,7 @@ async function SessionLoader({ params }: Pick<PageProps<"/slp/sessions/[id]">, "
   if (!child || !sound) notFound();
 
   if (session.status === "ended") {
+    const report = await getReport(session.id);
     return (
       <SessionSummary
         childAlias={child.alias_code}
@@ -47,6 +49,7 @@ async function SessionLoader({ params }: Pick<PageProps<"/slp/sessions/[id]">, "
         session={session}
         trials={trials}
         itemText={new Map(items.map((i) => [i.id, i.text]))}
+        report={report}
       />
     );
   }

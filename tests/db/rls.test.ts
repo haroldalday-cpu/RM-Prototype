@@ -13,6 +13,8 @@ let slpB: string;
 let reviewer: string;
 let childA: string;
 let sessionA: string;
+/** An ended session of SLP A's, with a draft report. */
+let reportSession: string;
 let usableItemP: string; // /p/ item with an approved clip
 let pendingItemP: string; // /p/ item with no clip
 let usableItemS: string; // /s/ item with an approved clip
@@ -103,13 +105,27 @@ beforeAll(async () => {
         "insert into public.prediction (child_id, target_sound_id, method, predicted_next) values ($1, $2, 'trend', 60)",
         [childA, SOUND_P],
       );
-      await tx.query("insert into public.report (session_id, draft_text) values ($1, 'Draft.')", [
-        s.id,
-      ]);
       await tx.query(
         "insert into public.event_log (session_id, type) values ($1, 'session_started')",
         [s.id],
       );
+      return s.id;
+    },
+    { persist: true },
+  );
+  reportSession = await runAs(
+    db,
+    slpA,
+    async (tx) => {
+      const s = await one<{ id: string }>(
+        tx,
+        "insert into public.session (child_id, target_sound_id) values ($1, $2) returning id",
+        [childA, SOUND_P],
+      );
+      await tx.query("update public.session set status = 'ended' where id = $1", [s.id]);
+      await tx.query("insert into public.report (session_id, draft_text) values ($1, 'Draft.')", [
+        s.id,
+      ]);
       return s.id;
     },
     { persist: true },
@@ -214,7 +230,7 @@ describe("RLS: SLP isolation", () => {
         "insert into public.trial (session_id, content_item_id, stage, rating) values ($1, $2, 1, 'correct')",
         [sessionA, usableItemP],
       ],
-      ["insert into public.report (session_id, draft_text) values ($1, 'x')", [sessionA]],
+      ["insert into public.report (session_id, draft_text) values ($1, 'x')", [reportSession]],
       [
         "insert into public.stage_progress (child_id, target_sound_id, current_stage) values ($1, $2, 2)",
         [childA, SOUND_S],
@@ -421,14 +437,16 @@ describe("Report approval gate (principle 3, F7)", () => {
   it("needs final text to approve, stamps approval time, then freezes", async () => {
     await expect(
       runAs(db, slpA, (tx) =>
-        tx.query("update public.report set status = 'approved' where session_id = $1", [sessionA]),
+        tx.query("update public.report set status = 'approved' where session_id = $1", [
+          reportSession,
+        ]),
       ),
     ).rejects.toThrow(/report_approved_complete/);
 
     await expect(
       runAs(db, slpA, (tx) =>
         tx.query("update public.report set draft_text = 'rewritten' where session_id = $1", [
-          sessionA,
+          reportSession,
         ]),
       ),
     ).rejects.toThrow(/generated draft cannot be changed/);
@@ -437,19 +455,19 @@ describe("Report approval gate (principle 3, F7)", () => {
       await tx.query(
         `update public.report set final_text = 'Final.', status = 'approved', edit_seconds = 42
          where session_id = $1`,
-        [sessionA],
+        [reportSession],
       );
       const r = await one<{ approved_at: string | null; draft_text: string }>(
         tx,
         "select approved_at, draft_text from public.report where session_id = $1",
-        [sessionA],
+        [reportSession],
       );
       expect(r.approved_at).not.toBeNull();
       expect(r.draft_text).toBe("Draft.");
 
       await expect(
         tx.query("update public.report set final_text = 'Changed.' where session_id = $1", [
-          sessionA,
+          reportSession,
         ]),
       ).rejects.toThrow(/approved report cannot be changed/);
     });

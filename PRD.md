@@ -171,6 +171,14 @@ event_log      (id PK, slp_id FK, session_id FK null, type text, payload jsonb, 
 - Realtime: one public Supabase broadcast channel per session, named `session:<pair code>`. The SLP device is the source of truth; the child device says `hello` on connect and receives the current state. Messages carry only media and animation data (clip audio URL, mouth track, cutaway key, picture URL): no alias code, item text or notes. Anyone who knows an open session's pair code could listen to or send on that channel; that is accepted for the prototype because no personal data is sent and ratings are written only by the signed-in SLP. Private channels would need the child device to sign in.
 - The child device sends an `ack` for each state; the SLP device shows half the round trip as the sync delay, to check the 1 second target.
 
+**Additions made in milestone 6:**
+
+- A report can be drafted only for an ended session, and `draft_generated_at` is stamped by the database.
+- `draft_text` holds the template part (date, alias code, sound, stages, trials, ratings and % correct per stage, stage changes from `stage_advanced` events, remarks) followed by the summary. If no language model is configured or the call fails, the summary is a bracketed note, and the report cannot be approved until the SLP replaces it.
+- The language model receives only the sound, the per-stage counts and percentages, the stage changes and the remarks (with the alias code replaced by "the child", capped at 1,000 characters). It never receives the alias code, the date, child notes or the SLP's details. The model is `LLM_MODEL` (default `claude-opus-5-5`); the server-side refusal fallback is requested.
+- `final_text` can be saved while the report is a draft. `edit_seconds` is the time the report page was visible while the draft was open, added up over saves.
+- `event_log` payloads: `report_generated` has `report_id`, `summary` (`generated`, `not_configured` or `failed`) and the model or failure reason; `report_approved` has `report_id`, `edit_seconds` and whether the text was edited.
+
 Rules enforced by the database, not only the app: alias codes must match `C-` plus 4 or more digits (so a name cannot be stored); age 3 to 7; both F2 checkboxes must be true; a trial can only use an active item whose clip is approved and whose sound matches the session; a report is created as `draft`, its AI draft cannot be changed, `approved_at` is set by the database, and an approved report is final; changing a clip's audio, mouth track or cutaway withdraws its approval.
 
 **Rating scale (configurable, to be confirmed by the team's SLP consultant).** Store `rating` as a text code and define the allowed values in one config file `config/rating-scale.ts`. Default:

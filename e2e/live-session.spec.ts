@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * F5 + F6 done-when, two devices: the SLP runs 20 trials across 2 stages, the
  * child device follows, and the ratings are still there after a reload.
+ * F7 done-when: ending the session drafts a labelled report that is approved
+ * only when the SLP presses Approve.
  * Needs a running Supabase stack: E2E_SUPABASE=1 npm run test:e2e
  */
 test.skip(!process.env.E2E_SUPABASE, "Needs a running Supabase stack: set E2E_SUPABASE=1");
@@ -76,6 +78,29 @@ test("an SLP runs 20 trials across 2 stages with a paired child device", async (
   await slp.getByRole("button", { name: "Yes, end session" }).click();
   await expect(slp.getByTestId("summary-by-stage")).toBeVisible();
   await expect(child.getByTestId("ended")).toBeVisible({ timeout: 2_000 });
+
+  // F7: ending drafts the report. It stays a draft until the SLP presses Approve.
+  await expect(slp.getByTestId("draft-label")).toHaveText(
+    "AI-generated draft, review before approving",
+    { timeout: 60_000 },
+  );
+  const editor = slp.getByLabel("Report text");
+  await expect(editor).toHaveValue(/Trials: 20/);
+  await expect(editor).toHaveValue(/advanced from stage 1 to stage 2 by the SLP/);
+  const text = await editor.inputValue();
+  // Without LLM_API_KEY the summary is a note for the SLP to replace.
+  await editor.fill(
+    text.replace(/\nSummary\n[\s\S]*$/, "\nSummary\nThe child practised /p/ at two stages."),
+  );
+  await slp.getByRole("button", { name: "Save edits" }).click();
+  await expect(slp.getByText("Edits saved.")).toBeVisible();
+  await slp.reload();
+  await expect(slp.getByTestId("draft-label")).toBeVisible();
+  await slp.getByRole("button", { name: "Approve" }).click();
+  await expect(slp.getByTestId("report-approved")).toContainText(
+    "The child practised /p/ at two stages.",
+  );
+  await expect(slp.getByTestId("draft-label")).toHaveCount(0);
 
   await slpContext.close();
   await childContext.close();
