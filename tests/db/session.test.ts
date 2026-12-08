@@ -168,3 +168,59 @@ describe("clip audio storage", () => {
     expect(rows[0].allowed_mime_types.every((t) => t.startsWith("audio/"))).toBe(true);
   });
 });
+
+describe("offline sync (section 6)", () => {
+  it("keeps the tap time of a rating sent late, within the session start and now", async () => {
+    const sessionId = await runAs(
+      db,
+      slpA,
+      async (tx) => {
+        const s = await newSession(tx);
+        await tx.query("update public.session set status = 'live' where id = $1", [s.id]);
+        return s.id;
+      },
+      { persist: true },
+    );
+    // Started an hour ago.
+    await db.query(
+      "update public.session set started_at = now() - interval '1 hour' where id = $1",
+      [sessionId],
+    );
+
+    await runAs(db, slpA, async (tx) => {
+      const insert = (offset: string) =>
+        tx.query<{ ago: number }>(
+          `insert into public.trial (session_id, content_item_id, stage, rating, rated_at)
+           values ($1, $2, 1, 'correct', now() + $3::interval)
+           returning round(extract(epoch from now() - rated_at) / 60)::int as ago`,
+          [sessionId, itemStage1, offset],
+        );
+      expect((await insert("-30 minutes")).rows[0].ago).toBe(30); // kept
+      expect((await insert("-3 hours")).rows[0].ago).toBe(60); // not before the start
+      expect((await insert("2 hours")).rows[0].ago).toBe(0); // not in the future
+
+      const { rows } = await tx.query<{ ago: number }>(
+        `insert into public.event_log (session_id, type, at)
+         values ($1, 'trial_rated', now() + interval '1 day')
+         returning round(extract(epoch from now() - at))::int as ago`,
+        [sessionId],
+      );
+      expect(rows[0].ago).toBe(0);
+    });
+  });
+
+  it("refuses the same trial id twice, so a resent rating is not counted twice", async () => {
+    await runAs(db, slpA, async (tx) => {
+      const s = await newSession(tx);
+      await tx.query("update public.session set status = 'live' where id = $1", [s.id]);
+      const id = "6f1c1d2e-0000-4000-8000-000000000001";
+      const insert = () =>
+        tx.query(
+          "insert into public.trial (id, session_id, content_item_id, stage, rating) values ($1, $2, $3, 1, 'correct')",
+          [id, s.id, itemStage1],
+        );
+      await insert();
+      await expect(insert()).rejects.toMatchObject({ code: "23505" });
+    });
+  });
+});

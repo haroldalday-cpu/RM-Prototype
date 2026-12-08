@@ -48,7 +48,7 @@ export function ReportPanel({
       {!report ? (
         <GenerateForm sessionId={sessionId} action={generateAction} />
       ) : report.status === "approved" ? (
-        <ApprovedReport report={report} />
+        <ApprovedReport sessionId={sessionId} report={report} />
       ) : (
         <DraftEditor sessionId={sessionId} report={report} action={saveAction} />
       )}
@@ -71,7 +71,7 @@ function GenerateForm({ sessionId, action }: { sessionId: string; action: Genera
   );
 }
 
-function ApprovedReport({ report }: { report: ReportView }) {
+function ApprovedReport({ sessionId, report }: { sessionId: string; report: ReportView }) {
   return (
     <div className="flex flex-col gap-2" data-testid="report-approved">
       <p className="text-sm text-zinc-700">
@@ -84,6 +84,16 @@ function ApprovedReport({ report }: { report: ReportView }) {
       <pre className="whitespace-pre-wrap rounded-md border border-zinc-300 bg-white p-4 font-sans text-sm text-zinc-900">
         {report.final_text}
       </pre>
+      <div>
+        {/* Only approved reports can be exported: drafts never leave the app as a document. */}
+        <a
+          href={`/slp/sessions/${sessionId}/report`}
+          className={buttonClass("secondary")}
+          data-testid="report-export"
+        >
+          Export as PDF
+        </a>
+      </div>
     </div>
   );
 }

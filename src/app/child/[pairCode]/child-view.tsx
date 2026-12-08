@@ -56,7 +56,9 @@ export function ChildView({
 
   return (
     <main
-      className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-sky-50 select-none"
+      id="main"
+      tabIndex={-1}
+      className="relative flex min-h-dvh flex-col items-center justify-center touch-manipulation overflow-hidden bg-sky-50 select-none focus:outline-none"
       data-status={state.status}
     >
       <LinkDot link={link} />

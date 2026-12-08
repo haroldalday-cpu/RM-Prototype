@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 export type CurrentSlp = {
   id: string;
   fullName: string;
+  licenseNo: string;
   canReviewContent: boolean;
 };
 
@@ -22,11 +23,16 @@ export const getCurrentSlp = cache(async (): Promise<CurrentSlp> => {
 
   const { data: slp, error } = await supabase
     .from("slp")
-    .select("id, full_name, can_review_content")
+    .select("id, full_name, license_no, can_review_content")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw new Error(`Could not load SLP profile: ${error.message}`);
   if (!slp) redirect("/auth/login");
 
-  return { id: slp.id, fullName: slp.full_name, canReviewContent: slp.can_review_content };
+  return {
+    id: slp.id,
+    fullName: slp.full_name,
+    licenseNo: slp.license_no,
+    canReviewContent: slp.can_review_content,
+  };
 });

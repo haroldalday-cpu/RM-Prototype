@@ -6,7 +6,11 @@ export default function AuthLayout({ children }: LayoutProps<"/auth">) {
       <Link href="/" className="mb-8 text-lg font-semibold text-zinc-900">
         Articulation Therapy Tool
       </Link>
-      <main className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="focus:outline-none w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 shadow-sm sm:p-8"
+      >
         {children}
       </main>
     </div>

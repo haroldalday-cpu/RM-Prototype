@@ -6,8 +6,8 @@ import { getCurrentSlp } from "@/lib/auth/dal";
 
 export default function SlpLayout({ children }: LayoutProps<"/slp">) {
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50">
-      <header className="border-b border-zinc-200 bg-white">
+    <div className="flex flex-1 flex-col bg-zinc-50 print:bg-white">
+      <header className="border-b border-zinc-200 bg-white print:hidden">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-3">
           <div className="flex items-center gap-6">
             <Link href="/slp/children" className="font-semibold text-zinc-900">
@@ -45,7 +45,13 @@ export default function SlpLayout({ children }: LayoutProps<"/slp">) {
           </Suspense>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">{children}</main>
+      <main
+        id="main"
+        tabIndex={-1}
+        className="focus:outline-none mx-auto w-full max-w-5xl flex-1 px-6 py-8 print:max-w-none print:p-0"
+      >
+        {children}
+      </main>
     </div>
   );
 }

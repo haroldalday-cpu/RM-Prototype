@@ -178,6 +178,12 @@ event_log      (id PK, slp_id FK, session_id FK null, type text, payload jsonb, 
 - `scripts/build-clips.mts` (`npm run clips:build`): Azure AI Speech REST (24 kHz 16-bit mono WAV), Rhubarb Lip Sync with the phonetic recogniser and the item text as dialog, audio at `mascot-clips/clips/<item id>/<clip id>.wav`. Builds for items with no clip or a rejected clip; pending clips wait for review. Voice rate is -20% (to confirm with the SLP consultant).
 - Review screen `/slp/library/review` for SLPs with `can_review_content`: clips waiting for review with both mascot views, Approve or Reject (a note is required to reject), and recent decisions with notes.
 
+**Additions made in milestone 10:**
+
+- Offline queue (section 6): ratings go to IndexedDB (`articulation-tool` / `pending-ratings`) before the database and are retried on reconnect, every 10 seconds while waiting, and after a reload. Connection failures (no Postgres error code) keep a rating queued; database refusals drop it with an error. Resending is safe: trial ids are made on the device and a duplicate id is ignored. The trial keeps the time it was tapped: `rated_at` and the `trial_rated` event's `at` are sent by the device and clamped by triggers to between the session start and now. "Next item" works offline (the resume position is saved on reconnect); starting, advancing a stage and ending need a connection, and ending waits until no ratings are queued.
+- Report export (F7): `/slp/sessions/[id]/report` shows an approved report's final text on A4 with the approving SLP's name, licence number and approval date, and a note that the summary was drafted with AI assistance. The browser's print dialog saves it as PDF. Drafts are not exported.
+- Accessibility (section 9): axe-core WCAG 2.1 A/AA checks in e2e (every page; signed-in pages with the demo seed) and in component tests; a skip link on every page; the child view allows pinch zoom again (WCAG 1.4.4) and uses `touch-action: manipulation` against accidental double-tap zoom.
+
 **Additions made in milestone 9:**
 
 - Research page `/slp/research`: evaluation summary (prediction mean absolute error overall and by method, report edit time, % of approved reports changed and % of draft words changed, clip approvals and rejections, event log counts) and the anonymised export.

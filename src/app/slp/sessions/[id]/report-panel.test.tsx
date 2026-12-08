@@ -29,6 +29,7 @@ function recorder() {
 describe("ReportPanel (F7)", () => {
   it("labels the draft and fills the editor with the generated text", () => {
     render(<ReportPanel sessionId="sess" report={DRAFT} saveAction={recorder().action} />);
+    expect(screen.queryByTestId("report-export")).toBeNull();
     expect(screen.getByTestId("draft-label")).toHaveTextContent(
       "AI-generated draft, review before approving",
     );
@@ -77,6 +78,10 @@ describe("ReportPanel (F7)", () => {
     );
     expect(screen.getByTestId("report-approved")).toHaveTextContent("Final report.");
     expect(screen.getByTestId("report-approved")).toHaveTextContent("2 min");
+    expect(screen.getByTestId("report-export")).toHaveAttribute(
+      "href",
+      "/slp/sessions/sess/report",
+    );
     expect(screen.queryByTestId("draft-label")).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();

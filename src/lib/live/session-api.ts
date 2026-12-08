@@ -2,6 +2,7 @@
 
 import type { RatingCode } from "@/config/rating-scale";
 import { createClient } from "@/lib/supabase/client";
+import { OfflineError } from "./rating-queue";
 
 /**
  * Writes the SLP device makes during a live session. Runs in the browser with
@@ -11,11 +12,30 @@ import { createClient } from "@/lib/supabase/client";
 export type SessionApi = {
   start(): Promise<void>;
   setCurrent(p: { itemId: string; stage: number }): Promise<void>;
-  rate(t: { id: string; itemId: string; stage: number; rating: RatingCode }): Promise<void>;
+  /** Safe to repeat: a trial that is already saved is not saved again. */
+  rate(t: {
+    id: string;
+    itemId: string;
+    stage: number;
+    rating: RatingCode;
+    ratedAt?: string;
+  }): Promise<void>;
   advanceStage(p: { from: number; to: number; slpId: string }): Promise<void>;
   saveRemarks(text: string): Promise<void>;
   end(): Promise<void>;
 };
+
+type DbError = { message: string; code?: string } | null;
+
+/**
+ * True when the request never reached the database (no connection), as
+ * opposed to the database refusing it. supabase-js reports a failed fetch as
+ * an error with no Postgres code.
+ */
+export function isConnectionError(error: NonNullable<DbError>): boolean {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  return !error.code && /fetch|network|load failed|timed? ?out|abort/i.test(error.message);
+}
 
 export function createSessionApi(ids: {
   sessionId: string;
@@ -25,15 +45,17 @@ export function createSessionApi(ids: {
   const supabase = createClient();
   const { sessionId, childId, soundId } = ids;
 
-  const check = (error: { message: string } | null, what: string) => {
-    if (error) throw new Error(`${what}: ${error.message}`);
+  const check = (error: DbError, what: string) => {
+    if (!error) return;
+    if (isConnectionError(error)) throw new OfflineError(`${what}: no connection`);
+    throw new Error(`${what}: ${error.message}`);
   };
 
   // The evaluation log should not block therapy: a failed log write is reported, not thrown.
-  const log = async (type: string, payload: Record<string, unknown> = {}) => {
+  const log = async (type: string, payload: Record<string, unknown> = {}, at?: string) => {
     const { error } = await supabase
       .from("event_log")
-      .insert({ session_id: sessionId, type, payload });
+      .insert({ session_id: sessionId, type, payload, ...(at ? { at } : {}) });
     if (error) console.warn(`event_log ${type} not saved: ${error.message}`);
   };
 
@@ -55,12 +77,19 @@ export function createSessionApi(ids: {
       check(error, "Could not save the current item");
     },
 
-    async rate({ id, itemId, stage, rating }) {
-      const { error } = await supabase
-        .from("trial")
-        .insert({ id, session_id: sessionId, content_item_id: itemId, stage, rating });
+    async rate({ id, itemId, stage, rating, ratedAt }) {
+      const { error } = await supabase.from("trial").insert({
+        id,
+        session_id: sessionId,
+        content_item_id: itemId,
+        stage,
+        rating,
+        ...(ratedAt ? { rated_at: ratedAt } : {}),
+      });
+      // Already saved by an earlier try whose answer was lost: nothing to do.
+      if (error?.code === "23505") return;
       check(error, "Could not save the rating");
-      await log("trial_rated", { trial_id: id, content_item_id: itemId, stage, rating });
+      await log("trial_rated", { trial_id: id, content_item_id: itemId, stage, rating }, ratedAt);
     },
 
     async advanceStage({ from, to, slpId }) {

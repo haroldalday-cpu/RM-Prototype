@@ -10,8 +10,15 @@ import { pictureUrl } from "@/lib/content-shared";
 import { useLiveChannel, type OpenChannel } from "@/lib/live/channel";
 import { buildPrompt, type SessionItem } from "@/lib/live/prompt";
 import { nextSeq, type LiveMessage, type SessionStatus } from "@/lib/live/protocol";
+import {
+  idbRatingStore,
+  isOffline,
+  type FlushResult,
+  type RatingStore,
+} from "@/lib/live/rating-queue";
 import { createSessionApi, type SessionApi } from "@/lib/live/session-api";
 import { itemsForStage, nextItemId, stageStats } from "@/lib/live/session-logic";
+import { useRatingSync } from "@/lib/live/use-rating-sync";
 import { PairingPanel } from "./pairing-panel";
 import { refreshPredictionForSession } from "../../children/[id]/progress/actions";
 import { generateReport } from "./report-actions";
@@ -39,9 +46,15 @@ export type LiveSessionProps = {
   openChannel?: OpenChannel;
   draftReport?: (sessionId: string) => Promise<unknown>;
   updatePrediction?: (sessionId: string) => Promise<unknown>;
+  ratingStore?: RatingStore;
 };
 
 const MAX_STAGE = STAGES[STAGES.length - 1].stage;
+
+const OFFLINE_MESSAGE =
+  "No connection. Ratings are kept on this device and sync when the connection returns. Try this again once you are back online.";
+
+const ratingsWord = (n: number) => (n === 1 ? "1 rating" : `${n} ratings`);
 
 export function LiveSession(props: LiveSessionProps) {
   const { session, items, sound, slpId } = props;
@@ -69,11 +82,69 @@ export function LiveSession(props: LiveSessionProps) {
   const current = items.find((i) => i.id === currentId) ?? null;
 
   const [trials, setTrials] = useState<LiveTrial[]>(props.trials);
+  const [store] = useState(() => props.ratingStore ?? idbRatingStore());
   const [remarks, setRemarks] = useState(session.remarks);
   const [remarksSaved, setRemarksSaved] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<null | "advance" | "end">(null);
   const [busy, setBusy] = useState(false);
+
+  // ---- Offline queue (PRD section 6) ----
+  const unsavedPosition = useRef<{ itemId: string; stage: number } | null>(null);
+  const savePosition = useCallback(
+    async (itemId: string, atStage: number) => {
+      try {
+        await api.setCurrent({ itemId, stage: atStage });
+        unsavedPosition.current = null;
+      } catch (e) {
+        // Only used to resume after a reload, so it can wait for the connection.
+        if (!isOffline(e)) throw e;
+        unsavedPosition.current = { itemId, stage: atStage };
+      }
+    },
+    [api],
+  );
+
+  const onRejected = useCallback((rejected: FlushResult["rejected"]) => {
+    const ids = new Set(rejected.map((r) => r.rating.id));
+    setTrials((t) => t.filter((x) => !ids.has(x.id)));
+    setError(
+      `${rejected.length === 1 ? "A rating" : `${rejected.length} ratings`} could not be saved: ${rejected[0].message}`,
+    );
+  }, []);
+
+  const sync = useRatingSync({
+    sessionId: session.id,
+    store,
+    send: (r) =>
+      api.rate({
+        id: r.id,
+        itemId: r.itemId,
+        stage: r.stage,
+        rating: r.rating,
+        ratedAt: r.ratedAt,
+      }),
+    onRejected,
+    onRestored: (left) =>
+      setTrials((t) => {
+        const known = new Set(t.map((x) => x.id));
+        return [
+          ...t,
+          ...left
+            .filter((p) => !known.has(p.id))
+            .map((p) => ({
+              id: p.id,
+              content_item_id: p.itemId,
+              stage: p.stage,
+              rating: p.rating,
+            })),
+        ];
+      }),
+    onReconnect: () => {
+      const p = unsavedPosition.current;
+      if (p) void savePosition(p.itemId, p.stage).catch(() => undefined);
+    },
+  });
 
   // ---- Child device link ----
   const seq = useRef(0);
@@ -139,7 +210,9 @@ export function LiveSession(props: LiveSessionProps) {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(
+        isOffline(e) ? OFFLINE_MESSAGE : e instanceof Error ? e.message : "Something went wrong.",
+      );
     } finally {
       setBusy(false);
     }
@@ -154,8 +227,8 @@ export function LiveSession(props: LiveSessionProps) {
 
   const goTo = (itemId: string, atStage = stage) =>
     run(async () => {
-      await api.setCurrent({ itemId, stage: atStage });
       setCurrentId(itemId);
+      await savePosition(itemId, atStage);
     });
 
   const next = () => {
@@ -172,13 +245,15 @@ export function LiveSession(props: LiveSessionProps) {
       rating,
     };
     setTrials((t) => [...t, trial]);
-    void run(async () => {
-      try {
-        await api.rate({ id: trial.id, itemId: trial.content_item_id, stage, rating });
-      } catch (e) {
-        setTrials((t) => t.filter((x) => x.id !== trial.id));
-        throw e;
-      }
+    setError(null);
+    // Queued first, so a rating made offline or just before a reload is not lost.
+    void sync.enqueue({
+      id: trial.id,
+      sessionId: session.id,
+      itemId: trial.content_item_id,
+      stage,
+      rating,
+      ratedAt: new Date().toISOString(),
     });
   };
 
@@ -199,7 +274,7 @@ export function LiveSession(props: LiveSessionProps) {
       const nextItems = itemsForStage(items, session.plannedItemIds, to);
       await api.advanceStage({ from: stage, to, slpId });
       const first = nextItems[0]?.id ?? null;
-      if (first) await api.setCurrent({ itemId: first, stage: to });
+      if (first) await savePosition(first, to);
       setStage(to);
       setCurrentId(first);
       setConfirming(null);
@@ -207,6 +282,13 @@ export function LiveSession(props: LiveSessionProps) {
 
   const end = () =>
     run(async () => {
+      // Ratings cannot be added once the session has ended, so every queued one goes first.
+      const waiting = await sync.flush();
+      if (waiting > 0) {
+        throw new Error(
+          `${ratingsWord(waiting)} not synced yet. Reconnect, then end the session so no rating is lost.`,
+        );
+      }
       // Remarks go into the report, so save any the SLP has not left the box for.
       if (!remarksSaved) {
         await api.saveRemarks(remarks);
@@ -232,6 +314,7 @@ export function LiveSession(props: LiveSessionProps) {
 
   // ---- Derived display ----
   const stats = stageStats(trials, stage);
+  const waitingCount = sync.pending.length;
   const nextStageHasItems = itemsForStage(items, [], stage + 1).length > 0;
   const live = status === "live";
   const pic = current?.picture_path && current.stage >= 3 ? pictureUrl(current.picture_path) : null;
@@ -251,6 +334,18 @@ export function LiveSession(props: LiveSessionProps) {
             className={`rounded px-2 py-0.5 text-xs font-semibold ${live ? "bg-green-100 text-green-900" : "bg-zinc-200 text-zinc-800"}`}
           >
             {live ? "Live" : status === "ended" ? "Ended" : "Not started"}
+          </span>
+          <span role="status" aria-live="polite">
+            {sync.offline || waitingCount > 0 ? (
+              <span
+                className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-950"
+                data-testid="sync-badge"
+              >
+                {sync.offline ? "Offline, will sync" : "Syncing"}
+                {waitingCount > 0 ? ` · ${ratingsWord(waitingCount)} waiting` : ""}
+                {waitingCount > 0 && !sync.persistent ? " · keep this page open" : ""}
+              </span>
+            ) : null}
           </span>
         </header>
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChannelStatus, OpenChannel } from "@/lib/live/channel";
 import type { SessionItem } from "@/lib/live/prompt";
 import type { LiveMessage } from "@/lib/live/protocol";
+import { memoryRatingStore, OfflineError } from "@/lib/live/rating-queue";
 import type { SessionApi } from "@/lib/live/session-api";
 import { LiveSession, type LiveSessionProps } from "./live-session";
 
@@ -247,5 +248,101 @@ describe("LiveSession (F6)", () => {
     expect(draftReport).toHaveBeenCalledWith("sess");
     expect(api.calls.saveRemarks).toEqual([["Good focus."]]);
     expect(api.calls.end).toHaveLength(1);
+  });
+
+  describe("offline queue (section 6)", () => {
+    const LIVE = {
+      id: "sess",
+      pairCode: "K7MP2Q",
+      status: "live" as const,
+      currentStage: 1,
+      currentItemId: "s1a",
+      remarks: "",
+      plannedItemIds: [],
+    };
+
+    /** An API whose writes fail as if offline until `reconnect()`. */
+    function flakyApi() {
+      const api = fakeApi();
+      let online = false;
+      const saved: unknown[] = [];
+      api.rate = async (t) => {
+        if (!online) throw new OfflineError("Could not save the rating: no connection");
+        saved.push(t);
+      };
+      api.setCurrent = async () => {
+        if (!online) throw new OfflineError("Could not save the current item: no connection");
+      };
+      return { api, saved, reconnect: () => (online = true) };
+    }
+
+    it("keeps ratings made offline, shows the badge, and syncs when the connection returns", async () => {
+      const { api, saved, reconnect } = flakyApi();
+      const store = memoryRatingStore();
+      setup({ api, session: LIVE, ratingStore: store });
+
+      fireEvent.click(screen.getByRole("button", { name: "Correct" }));
+      fireEvent.click(screen.getByRole("button", { name: "Omission" }));
+      await waitFor(() =>
+        expect(screen.getByTestId("sync-badge")).toHaveTextContent(
+          "Offline, will sync · 2 ratings waiting",
+        ),
+      );
+      expect(screen.getByTestId("stage-trials")).toHaveTextContent("2");
+      expect(screen.getByTestId("stage-percent")).toHaveTextContent("50%");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(await store.all("sess")).toHaveLength(2);
+
+      // Moving on to the next item still works offline.
+      fireEvent.click(screen.getByRole("button", { name: "Next item" }));
+
+      reconnect();
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+      await waitFor(() => expect(screen.queryByTestId("sync-badge")).toBeNull());
+      expect(saved).toEqual([
+        expect.objectContaining({ itemId: "s1a", rating: "correct", ratedAt: expect.any(String) }),
+        expect.objectContaining({ rating: "omission" }),
+      ]);
+      expect(await store.all("sess")).toEqual([]);
+      expect(screen.getByTestId("stage-trials")).toHaveTextContent("2");
+    });
+
+    it("will not end the session while ratings are waiting", async () => {
+      const { api } = flakyApi();
+      const draftReport = vi.fn(async () => undefined);
+      setup({ api, session: LIVE, ratingStore: memoryRatingStore(), draftReport });
+      fireEvent.click(screen.getByRole("button", { name: "Correct" }));
+      await waitFor(() => expect(screen.getByTestId("sync-badge")).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole("button", { name: "End session" }));
+      fireEvent.click(screen.getByRole("button", { name: "Yes, end session" }));
+      await waitFor(() =>
+        expect(screen.getByRole("alert")).toHaveTextContent("1 rating not synced yet"),
+      );
+      expect(api.calls.end).toBeUndefined();
+      expect(draftReport).not.toHaveBeenCalled();
+    });
+
+    it("sends ratings left in browser storage from before a reload", async () => {
+      const store = memoryRatingStore();
+      await store.put({
+        id: "left-1",
+        sessionId: "sess",
+        itemId: "s1a",
+        stage: 1,
+        rating: "correct",
+        ratedAt: "2026-12-08T01:00:00.000Z",
+      });
+      const { api } = setup({ session: LIVE, ratingStore: store });
+      await waitFor(() => expect(api.calls.rate).toHaveLength(1));
+      expect(api.calls.rate[0][0]).toMatchObject({
+        id: "left-1",
+        ratedAt: "2026-12-08T01:00:00.000Z",
+      });
+      expect(screen.getByTestId("session-trials")).toHaveTextContent("1");
+      expect(await store.all("sess")).toEqual([]);
+    });
   });
 });

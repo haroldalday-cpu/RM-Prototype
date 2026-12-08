@@ -103,3 +103,9 @@ body {
     animation-duration: 0.01s;
   }
 }
+
+/* Report export (F7): A4 pages for the browser's "Save as PDF". */
+@page {
+  size: A4;
+  margin: 18mm;
+}

@@ -102,6 +102,17 @@ test("an SLP runs 20 trials across 2 stages with a paired child device", async (
   );
   await expect(slp.getByTestId("draft-label")).toHaveCount(0);
 
+  // F7: export the approved report as PDF (the print view, rendered to a real PDF).
+  await slp.getByTestId("report-export").click();
+  await expect(slp.getByTestId("printable-report")).toContainText(
+    "The child practised /p/ at two stages.",
+  );
+  await expect(slp.getByTestId("printable-report")).toContainText("Approved by");
+  await slp.emulateMedia({ media: "print" });
+  await expect(slp.getByRole("navigation", { name: "Main" })).toBeHidden();
+  const pdf = await slp.pdf({ format: "A4" });
+  expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+
   await slpContext.close();
   await childContext.close();
 });

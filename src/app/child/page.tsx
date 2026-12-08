@@ -14,7 +14,11 @@ export default function PairPage() {
   const [error, setError] = useState(false);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-sky-50 p-6">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="focus:outline-none flex min-h-dvh flex-col items-center justify-center gap-6 bg-sky-50 p-6"
+    >
       <h1 className="text-2xl font-semibold text-zinc-900">Pair this device</h1>
       <form
         className="flex flex-col items-center gap-4"

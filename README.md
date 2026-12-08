@@ -63,6 +63,19 @@ every column.
   downloads their own export; the random IDs do not collide.
 - Download everything for one analysis at once: IDs from two downloads do not match.
 
+## Offline ratings, report PDF, accessibility (milestone 10)
+
+- **Offline queue:** every rating is written to IndexedDB first and removed once the database has
+  it. If the SLP device loses its connection, ratings wait there (also across a page reload) and sync
+  when the connection returns; the session shows an "Offline, will sync" badge with the count.
+  A session cannot be ended while ratings are waiting. Without IndexedDB (some private modes) the
+  badge says to keep the page open.
+- **Report PDF:** an approved report has "Export as PDF", which opens an A4 print view; the
+  browser's "Save as PDF" makes the file (so IPA symbols print correctly). Drafts cannot be exported.
+- **Accessibility:** `e2e/a11y.spec.ts` runs axe-core (WCAG 2.1 A and AA) on every page, checks the
+  skip link and the child view's 64 px touch targets; `tests/unit/a11y-components.test.tsx` checks
+  the main screens as components in `npm test`. The signed-in pages need `E2E_SUPABASE=1`.
+
 ## Scripts
 
 | Script                                      | What it does                                                                                      |
