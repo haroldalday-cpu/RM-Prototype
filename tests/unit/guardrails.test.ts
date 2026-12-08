@@ -47,6 +47,33 @@ describe("PRD guardrails", () => {
     ).toEqual([]);
   });
 
+  it("writes every section 11 event type from app code", () => {
+    const schema = readFileSync(
+      join(ROOT, "supabase", "migrations", "20261207000100_core_schema.sql"),
+      "utf8",
+    );
+    const list =
+      /create table public\.event_log[\s\S]*?type\s+text not null check \(type in \(([^)]*)\)/.exec(
+        schema,
+      );
+    const types = [...(list?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(types).toEqual([
+      "session_started",
+      "session_ended",
+      "trial_rated",
+      "stage_advanced",
+      "prediction_viewed",
+      "report_generated",
+      "report_approved",
+    ]);
+    const appCode = files
+      .filter((f) => /^src[\\/]/.test(relative(ROOT, f)) && !/\.test\.tsx?$/.test(f))
+      .map((f) => readFileSync(f, "utf8"))
+      .join("\n");
+    const neverLogged = types.filter((t) => !new RegExp(`(log\\(|type: )"${t}"`).test(appCode));
+    expect(neverLogged).toEqual([]);
+  });
+
   it('never calls the tool a "game" (section 1)', () => {
     expect(offenders(/\bgam(e|es|ing|ified|ification)\b/i)).toEqual([]);
   });

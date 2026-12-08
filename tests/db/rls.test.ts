@@ -154,6 +154,40 @@ describe("RLS: every table", () => {
     );
     expect(rows.map((r) => r.relname)).toEqual([]);
   });
+
+  it("tests isolation on every table that links to a child, session or SLP (F9)", async () => {
+    // A new table with child data must be added to CHILD_LINKED_TABLES, so it is tested below.
+    const { rows } = await db.query<{ t: string }>(
+      `select distinct 'public.' || c.table_name as t from information_schema.columns c
+       join information_schema.tables t
+         on t.table_schema = c.table_schema and t.table_name = c.table_name
+       where c.table_schema = 'public' and t.table_type = 'BASE TABLE'
+         and c.column_name in ('child_id', 'session_id', 'slp_id')
+       order by 1`,
+    );
+    const linked = rows.map((r) => r.t);
+    expect(linked.length).toBeGreaterThan(0);
+    for (const t of linked) expect(CHILD_LINKED_TABLES, t).toContain(t);
+  });
+
+  it("runs every view with the caller's permissions, so views cannot bypass RLS", async () => {
+    const { rows } = await db.query<{ relname: string }>(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'v'
+         and not coalesce('security_invoker=true' = any (c.reloptions), false)`,
+    );
+    expect(rows.map((r) => r.relname)).toEqual([]);
+  });
+
+  it("has no column for a child's real name (principle 5, F9)", async () => {
+    const { rows } = await db.query<{ col: string }>(
+      `select table_name || '.' || column_name as col from information_schema.columns
+       where table_schema = 'public' and column_name ~* 'name'
+       order by 1`,
+    );
+    // Only the SLP's own name; children are stored by alias code.
+    expect(rows.map((r) => r.col)).toEqual(["slp.full_name"]);
+  });
 });
 
 describe("RLS: SLP isolation", () => {

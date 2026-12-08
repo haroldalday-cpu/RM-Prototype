@@ -49,6 +49,20 @@ Only items with an approved clip can be used in a session.
 Item pronunciation is set in the item form ("Pronunciation in IPA"). Changing an item's text or IPA
 unlinks its clip, so the item needs a new clip and approval.
 
+## Research data (F9, section 11)
+
+`/slp/research` ("Research data" in the menu) shows the evaluation numbers: prediction mean
+absolute error by method, report edit time and how much SLPs changed the drafts, clip review
+decisions, and event log counts. "Download anonymised data" gives a ZIP of CSV files (participants,
+sessions, trials, predictions, reports, events, clip reviews) with a `README.txt` that describes
+every column.
+
+- Every ID is random and new for each download; alias codes, child notes, session remarks, report
+  text and calendar dates are never exported. Days count from the child's first session.
+- Each SLP exports only their own children (RLS). For a study with several SLPs, each SLP
+  downloads their own export; the random IDs do not collide.
+- Download everything for one analysis at once: IDs from two downloads do not match.
+
 ## Scripts
 
 | Script                                      | What it does                                                                                      |
@@ -71,6 +85,7 @@ unlinks its clip, so the item needs a new clip and approval.
 - `src/proxy.ts` refreshes the SLP auth session (Next 16 name for middleware)
 - `src/config/` configurable clinical settings (rating scale, stages, analytics thresholds)
 - `src/lib/analytics/` trend method, plateau flag and ML features (F8); `services/analytics/` the ML service
+- `src/lib/research/` anonymised research export and evaluation summary (F9, section 11)
 - `supabase/migrations/` schema and Row Level Security; `supabase/seed.sql` placeholder sounds and items; `supabase/seed-demo.sql` local demo data
 - `tests/unit/`, `tests/db/`, `e2e/` tests
 

@@ -178,6 +178,12 @@ event_log      (id PK, slp_id FK, session_id FK null, type text, payload jsonb, 
 - `scripts/build-clips.mts` (`npm run clips:build`): Azure AI Speech REST (24 kHz 16-bit mono WAV), Rhubarb Lip Sync with the phonetic recogniser and the item text as dialog, audio at `mascot-clips/clips/<item id>/<clip id>.wav`. Builds for items with no clip or a rejected clip; pending clips wait for review. Voice rate is -20% (to confirm with the SLP consultant).
 - Review screen `/slp/library/review` for SLPs with `can_review_content`: clips waiting for review with both mascot views, Approve or Reject (a note is required to reject), and recent decisions with notes.
 
+**Additions made in milestone 9:**
+
+- Research page `/slp/research`: evaluation summary (prediction mean absolute error overall and by method, report edit time, % of approved reports changed and % of draft words changed, clip approvals and rejections, event log counts) and the anonymised export.
+- Export: one ZIP of CSV files with a `README.txt` data dictionary: `participants`, `sessions`, `trials`, `predictions` (with the next session's actual % correct and the absolute error), `reports`, `events`, `clip_reviews`. Every ID (child, session, trial, prediction, clip, reviewer) is replaced by a random ID made fresh for each export. Alias codes, child notes and session remarks are never read; report text is read only to count changed words and is not exported; dates become days since the child's first session and times become seconds from the session start. Ages and months from repair to the first session are kept for analysis. Text cells that a spreadsheet would run as a formula are prefixed with an apostrophe.
+- Tests: every table with a `child_id`, `session_id` or `slp_id` column is in the RLS isolation test; every view runs with the caller's permissions; no column other than `slp.full_name` holds a name; every section 11 event type is written by app code; the export, read through RLS, contains no alias codes, notes or database IDs, and another SLP's export is empty.
+
 **Additions made in milestone 7:**
 
 - `prediction.last_session_id` (the latest session the prediction used; one prediction per child, sound and latest session), `sessions_used`, `training_rows`, `fallback_reason` (why the ML method was not used). Compare `predicted_next` with the % correct of the session after `last_session_id` for the mean absolute error (section 11).
